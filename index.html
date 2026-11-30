@@ -174,6 +174,9 @@
         <button onclick="openSermonModal()" class="bg-sageBtn hover:bg-sageBtnHover text-white text-xs font-semibold px-3 py-1 rounded-full transition">
           + 새 설교(밴드) 등록
         </button>
+        <button onclick="openRosterModal()" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-1 rounded-full transition">
+          회원 명부
+        </button>
         <button onclick="openApprovalModal()" class="relative bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-1 rounded-full transition">
           가입 승인
           <span id="pendingBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-[18px] text-center">0</span>
@@ -725,6 +728,38 @@
     </div>
   </div>
 
+  <!-- ==================== 관리자용 회원 명부 ==================== -->
+  <div id="rosterModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-7 shadow-2xl border border-navyMain/10 relative max-h-[92vh] flex flex-col">
+      <button onclick="closeRosterModal()" class="absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 rounded-full hover:bg-cardBeige flex items-center justify-center text-navyMain/60" aria-label="닫기">
+        ✕
+      </button>
+      <h3 class="text-lg font-bold text-navyMain mb-1">서광교회 회원 명부</h3>
+      <p class="text-xs text-navyMain/65 mb-4">홈페이지에 가입한 모든 성도님 명단입니다. 관리자만 볼 수 있습니다.</p>
+
+      <div id="rosterSummary" class="flex flex-wrap gap-2 mb-4 text-xs"></div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-4">
+        <input id="rosterSearch" type="search" placeholder="이름 · 아이디 · 연락처로 찾기" oninput="drawRoster()" class="sm:col-span-6 w-full px-3.5 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
+        <select id="rosterStatus" onchange="drawRoster()" class="sm:col-span-3 w-full px-3 py-2.5 rounded-xl border border-navyMain/20 text-sm bg-white">
+          <option value="">상태 전체</option>
+          <option value="approved">승인</option>
+          <option value="pending">승인 대기</option>
+          <option value="rejected">거절</option>
+        </select>
+        <select id="rosterGroup" onchange="drawRoster()" class="sm:col-span-3 w-full px-3 py-2.5 rounded-xl border border-navyMain/20 text-sm bg-white">
+          <option value="">신도회 전체</option>
+          <option>남신도회</option>
+          <option>여신도회</option>
+          <option>청년회</option>
+          <option>해당 없음</option>
+        </select>
+      </div>
+
+      <div id="rosterList" class="overflow-y-auto -mx-1 px-1 space-y-2 flex-1 min-h-[120px]"></div>
+    </div>
+  </div>
+
   <!-- ==================== 관리자용 새 설교(유튜브 · 밴드 링크) 등록 모달 ==================== -->
   <div id="sermonModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-navyMain/10 relative">
@@ -848,6 +883,32 @@
     }
     function uiAlert(msg) { return showUiDialog(msg, false); }
     function uiConfirm(msg) { return showUiDialog(msg, true); }
+
+    // 로그인 정보 보관: 관리자는 브라우저 창을 닫으면 자동 로그아웃, 성도는 계속 유지
+    const sessionBox = (() => {
+      try {
+        sessionStorage.setItem('__sg_test', '1');
+        sessionStorage.removeItem('__sg_test');
+        return sessionStorage;
+      } catch (e) {
+        const mem = {};
+        return {
+          getItem: k => (k in mem ? mem[k] : null),
+          setItem: (k, v) => { mem[k] = String(v); },
+          removeItem: k => { delete mem[k]; }
+        };
+      }
+    })();
+    const auth = {
+      get(k) { return sessionBox.getItem(k) ?? store.getItem(k); },
+      setSession(k, v) { store.removeItem(k); sessionBox.setItem(k, v); },
+      setLasting(k, v) { sessionBox.removeItem(k); store.setItem(k, v); },
+      remove(k) { sessionBox.removeItem(k); store.removeItem(k); }
+    };
+    // 예전 방식으로 계속 남아 있던 관리자 로그인은 정리
+    if (store.getItem('seogwang_role') === 'admin') {
+      ['seogwang_user', 'seogwang_role', 'seogwang_admin_key'].forEach(k => store.removeItem(k));
+    }
 
     const BAND_HOME_URL = "https://www.band.us/band/100980347/post";
 
@@ -1019,7 +1080,7 @@
     let slideTimer = setInterval(nextSlide, 5500);
 
     function slideAllowed(i) {
-      return !slides[i].hasAttribute('data-members-slide') || !!store.getItem('seogwang_user');
+      return !slides[i].hasAttribute('data-members-slide') || !!auth.get('seogwang_user');
     }
     function stepSlide(from, dir) {
       let i = from;
@@ -1198,7 +1259,7 @@
     }
 
     function renderSermons() {
-      const isAdmin = store.getItem('seogwang_role') === 'admin';
+      const isAdmin = auth.get('seogwang_role') === 'admin';
       const grid = document.getElementById('sermonGrid');
       grid.innerHTML = sermonList.map((item, idx) => {
         const ytId = getYouTubeId(item.bandUrl);
@@ -1251,7 +1312,7 @@
     }
 
     async function openLoginModal() {
-      const currentUser = store.getItem('seogwang_user');
+      const currentUser = auth.get('seogwang_user');
       if (currentUser) {
         if (await uiConfirm(`${currentUser}님, 로그아웃 하시겠습니까?`)) {
           logoutUser();
@@ -1318,9 +1379,9 @@
 
       if (loginRoleTab === 'admin' || isAdminLogin) {
         if (isAdminLogin) {
-          store.setItem('seogwang_user', '윤재환 담임목사');
-          store.setItem('seogwang_role', 'admin');
-          store.setItem('seogwang_admin_key', ADMIN_PW_HASH);
+          auth.setSession('seogwang_user', '윤재환 담임목사');
+          auth.setSession('seogwang_role', 'admin');
+          auth.setSession('seogwang_admin_key', ADMIN_PW_HASH);
           closeLoginModal();
           updateAuthUI();
           showToast('관리자로 로그인되었습니다.');
@@ -1347,8 +1408,8 @@
           uiAlert('가입 신청이 승인되지 않았습니다. 교회 사무실로 문의해 주세요.');
           return;
         }
-        store.setItem('seogwang_user', `${member.name} ${member.position}`);
-        store.setItem('seogwang_role', 'member');
+        auth.setLasting('seogwang_user', `${member.name} ${member.position}`);
+        auth.setLasting('seogwang_role', 'member');
         closeLoginModal();
         updateAuthUI();
         showToast(`${member.name} ${member.position}님, 환영합니다!`);
@@ -1356,16 +1417,16 @@
     }
 
     function logoutUser() {
-      store.removeItem('seogwang_user');
-      store.removeItem('seogwang_role');
-      store.removeItem('seogwang_admin_key');
+      auth.remove('seogwang_user');
+      auth.remove('seogwang_role');
+      auth.remove('seogwang_admin_key');
       updateAuthUI();
       showToast('로그아웃 되었습니다.');
     }
 
     function updateAuthUI() {
-      const user = store.getItem('seogwang_user');
-      const role = store.getItem('seogwang_role');
+      const user = auth.get('seogwang_user');
+      const role = auth.get('seogwang_role');
       const authHeaderText = document.getElementById('authHeaderText');
       const adminBanner = document.getElementById('adminBanner');
       const addSermonInlineBtn = document.getElementById('addSermonInlineBtn');
@@ -1402,22 +1463,32 @@
       return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(MEMBER_API_URL);
     }
 
-    async function callServer(action, data = {}) {
-      let res;
-      try {
-        res = await fetch(MEMBER_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, ...data })
-        });
-      } catch (err) {
-        throw new Error('회원 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
-      }
-      let json;
-      try { json = await res.json(); }
-      catch (err) { throw new Error('회원 서버 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
-      if (!json.ok) throw new Error(json.error || '처리 중 문제가 생겼습니다.');
-      return json;
+    // 구글 서버와 주고받기 (script 태그 방식: 브라우저 보안 제한(CORS)에 걸리지 않음)
+    function callServer(action, data = {}) {
+      return new Promise((resolve, reject) => {
+        const cb = 'sgcb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+        const tag = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('회원 서버 응답이 늦습니다. 잠시 후 다시 시도해 주세요.'));
+        }, 20000);
+        function cleanup() {
+          clearTimeout(timer);
+          try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+          tag.remove();
+        }
+        window[cb] = json => {
+          cleanup();
+          if (json && json.ok) resolve(json);
+          else reject(new Error((json && json.error) || '처리 중 문제가 생겼습니다.'));
+        };
+        tag.onerror = () => {
+          cleanup();
+          reject(new Error('회원 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'));
+        };
+        tag.src = MEMBER_API_URL + '?callback=' + cb + '&payload=' + encodeURIComponent(JSON.stringify({ action, ...data }));
+        document.head.appendChild(tag);
+      });
     }
 
     // 이 브라우저 안에만 저장하는 시험용 명단
@@ -1429,7 +1500,7 @@
       store.setItem('seogwang_members', JSON.stringify(list));
     }
     function adminKey() {
-      return store.getItem('seogwang_admin_key') || '';
+      return auth.get('seogwang_admin_key') || '';
     }
 
     // 회원 명단 처리 (서버 주소가 있으면 구글 시트, 없으면 이 브라우저)
@@ -1526,7 +1597,7 @@
 
     async function updatePendingBadge() {
       const badge = document.getElementById('pendingBadge');
-      if (!badge || store.getItem('seogwang_role') !== 'admin') return 0;
+      if (!badge || auth.get('seogwang_role') !== 'admin') return 0;
       try {
         const n = (await memberDB.list()).filter(m => m.status === 'pending').length;
         badge.textContent = n;
@@ -1588,6 +1659,92 @@
         : '<p class="text-xs text-navyMain/50">아직 승인된 회원이 없습니다.</p>';
     }
 
+    /* ==================== 회원 명부 (관리자 전용) ==================== */
+    let rosterCache = [];
+    const STATUS_TEXT = { approved: '승인', pending: '승인 대기', rejected: '거절' };
+    const STATUS_STYLE = {
+      approved: 'bg-sageBtn/20 text-navyMain',
+      pending: 'bg-amber-100 text-amber-800',
+      rejected: 'bg-red-50 text-red-600'
+    };
+
+    function openRosterModal() {
+      if (!isAdminUser()) { uiAlert('회원 명부는 관리자만 볼 수 있습니다.'); return; }
+      document.getElementById('rosterModal').classList.remove('hidden');
+      loadRoster();
+    }
+    function closeRosterModal() {
+      document.getElementById('rosterModal').classList.add('hidden');
+    }
+
+    async function loadRoster() {
+      const listEl = document.getElementById('rosterList');
+      listEl.innerHTML = '<p class="text-sm text-navyMain/50 p-3">명부를 불러오는 중…</p>';
+      try {
+        rosterCache = await memberDB.list();
+      } catch (err) {
+        listEl.innerHTML = `<p class="text-sm text-red-600 bg-red-50 rounded-xl p-3">${escapeHtml(err.message)}</p>`;
+        return;
+      }
+      drawRoster();
+    }
+
+    function drawRoster() {
+      const q = document.getElementById('rosterSearch').value.trim().toLowerCase();
+      const st = document.getElementById('rosterStatus').value;
+      const gr = document.getElementById('rosterGroup').value;
+
+      const count = k => rosterCache.filter(m => m.status === k).length;
+      document.getElementById('rosterSummary').innerHTML = `
+        <span class="bg-navyMain text-white font-semibold px-3 py-1 rounded-full">전체 ${rosterCache.length}명</span>
+        <span class="${STATUS_STYLE.approved} font-semibold px-3 py-1 rounded-full">승인 ${count('approved')}명</span>
+        <span class="${STATUS_STYLE.pending} font-semibold px-3 py-1 rounded-full">승인 대기 ${count('pending')}명</span>
+        <span class="${STATUS_STYLE.rejected} font-semibold px-3 py-1 rounded-full">거절 ${count('rejected')}명</span>`;
+
+      const rows = rosterCache
+        .filter(m => !st || m.status === st)
+        .filter(m => !gr || m.group === gr)
+        .filter(m => !q || [m.name, m.id, m.phone, m.position].some(v => String(v || '').toLowerCase().includes(q)))
+        .sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
+
+      const listEl = document.getElementById('rosterList');
+      if (!rows.length) {
+        listEl.innerHTML = `<p class="text-sm text-navyMain/50 bg-creamBg rounded-xl p-4 text-center">${rosterCache.length ? '조건에 맞는 회원이 없습니다.' : '아직 가입한 회원이 없습니다.'}</p>`;
+        return;
+      }
+      listEl.innerHTML = rows.map(m => `
+        <div class="flex items-center justify-between gap-3 border border-navyMain/10 rounded-xl p-3 sm:p-3.5 hover:bg-creamBg/60 transition">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-sm sm:text-[15px] font-bold text-navyMain">${escapeHtml(m.name)}</span>
+              <span class="text-xs sm:text-sm text-navyMain/70">${escapeHtml(m.position)}</span>
+              <span class="${STATUS_STYLE[m.status] || 'bg-cardBeige text-navyMain'} text-[11px] font-semibold px-2 py-0.5 rounded-full">${escapeHtml(STATUS_TEXT[m.status] || m.status)}</span>
+              <span class="bg-cardBeige text-navyMain/80 text-[11px] font-semibold px-2 py-0.5 rounded-full">${escapeHtml(m.group)}</span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-navyMain/60 mt-1 break-all">
+              ${escapeHtml(m.church)} · 아이디 ${escapeHtml(m.id)}${m.phone ? ' · ' + escapeHtml(m.phone) : ''} · 가입 ${escapeHtml(m.requestedAt)}
+            </p>
+          </div>
+          <button data-roster-delete="${escapeHtml(m.id)}" class="shrink-0 border border-red-600/40 text-red-600 hover:bg-red-600 hover:text-white text-xs font-bold px-3 py-1.5 rounded-full transition">삭제</button>
+        </div>`).join('');
+    }
+
+    document.addEventListener('click', async e => {
+      const btn = e.target.closest('[data-roster-delete]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-roster-delete');
+      const m = rosterCache.find(x => x.id === id);
+      if (!m) return;
+      if (!(await uiConfirm(`${m.name} ${m.position}님을 회원 명부에서 삭제하시겠습니까?\n삭제하면 다시 가입해야 로그인할 수 있습니다.`))) return;
+      setBusy(btn, true, '삭제 중…');
+      try { await memberDB.remove(id); }
+      catch (err) { setBusy(btn, false); uiAlert(err.message); return; }
+      rosterCache = rosterCache.filter(x => x.id !== id);
+      drawRoster();
+      updatePendingBadge();
+      showToast(`${m.name}님을 명부에서 삭제했습니다.`);
+    });
+
     async function setMemberStatus(id, status) {
       try { await memberDB.setStatus(id, status); }
       catch (err) { uiAlert(err.message); return; }
@@ -1625,7 +1782,7 @@
     }
 
     function isAdminUser() {
-      return store.getItem('seogwang_role') === 'admin';
+      return auth.get('seogwang_role') === 'admin';
     }
     function openSermonModal() {
       if (!isAdminUser()) { uiAlert('설교 등록은 관리자만 할 수 있습니다.'); return; }
