@@ -1320,24 +1320,30 @@
         if (isAdminLogin) {
           store.setItem('seogwang_user', '윤재환 담임목사');
           store.setItem('seogwang_role', 'admin');
+          store.setItem('seogwang_admin_key', ADMIN_PW_HASH);
           closeLoginModal();
           updateAuthUI();
-          const waiting = getMembers().filter(m => m.status === 'pending').length;
-          showToast(waiting ? `관리자로 로그인되었습니다. 새 가입 신청 ${waiting}건이 있습니다.` : '관리자로 로그인되었습니다.');
+          showToast('관리자로 로그인되었습니다.');
+          updatePendingBadge().then(n => { if (n) showToast(`관리자로 로그인되었습니다. 새 가입 신청 ${n}건이 있습니다.`); });
         } else {
           uiAlert('관리자 아이디 또는 비밀번호가 일치하지 않습니다.');
         }
       } else {
-        const member = getMembers().find(m => m.id === id);
-        if (!member || member.pw !== pw) {
+        const btn = e.target.querySelector('button[type="submit"]');
+        setBusy(btn, true, '확인하는 중…');
+        let member;
+        try { member = await memberDB.login(id, await sha256(pw), pw); }
+        catch (err) { uiAlert(err.message); return; }
+        finally { setBusy(btn, false); }
+        if (member.result === 'invalid') {
           uiAlert('아이디 또는 비밀번호가 일치하지 않습니다.\n계정이 없으시면 회원가입을 먼저 해주세요.');
           return;
         }
-        if (member.status === 'pending') {
+        if (member.result === 'pending') {
           uiAlert(`${member.name}님의 가입 신청은 현재 관리자 승인 대기 중입니다.\n승인 후 로그인하실 수 있습니다.`);
           return;
         }
-        if (member.status === 'rejected') {
+        if (member.result === 'rejected') {
           uiAlert('가입 신청이 승인되지 않았습니다. 교회 사무실로 문의해 주세요.');
           return;
         }
@@ -1352,6 +1358,7 @@
     function logoutUser() {
       store.removeItem('seogwang_user');
       store.removeItem('seogwang_role');
+      store.removeItem('seogwang_admin_key');
       updateAuthUI();
       showToast('로그아웃 되었습니다.');
     }
@@ -1387,19 +1394,86 @@
     }
 
     /* ==================== 회원가입 · 관리자 승인 ==================== */
-    // 가입 신청 시 관리자에게 이메일 알림을 보내려면 아래에 Formspree 주소를 넣으세요.
-    // 예: const SIGNUP_NOTIFY_URL = "https://formspree.io/f/xxxxxxx";
-    const SIGNUP_NOTIFY_URL = "";
+    // 휴대폰·컴퓨터 어디서 가입해도 같은 명단을 쓰려면, 구글 Apps Script 웹 앱 주소를 아래에 넣으세요.
+    // 주소가 비어 있으면 이 브라우저 안에만 저장됩니다(시험용).
+    const MEMBER_API_URL = "https://script.google.com/macros/s/AKfycbxpQlqZwdykAMwqx4C294vX-2eej-DpxbMAN3U6gSpHov5J92ie1woifVyY0_Dq9DuhtA/exec";
 
-    function getMembers() {
+    function useServer() {
+      return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(MEMBER_API_URL);
+    }
+
+    async function callServer(action, data = {}) {
+      let res;
+      try {
+        res = await fetch(MEMBER_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, ...data })
+        });
+      } catch (err) {
+        throw new Error('회원 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+      }
+      let json;
+      try { json = await res.json(); }
+      catch (err) { throw new Error('회원 서버 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
+      if (!json.ok) throw new Error(json.error || '처리 중 문제가 생겼습니다.');
+      return json;
+    }
+
+    // 이 브라우저 안에만 저장하는 시험용 명단
+    function getLocalMembers() {
       try { return JSON.parse(store.getItem('seogwang_members')) || []; }
       catch (e) { return []; }
     }
-    function saveMembers(list) {
+    function saveLocalMembers(list) {
       store.setItem('seogwang_members', JSON.stringify(list));
     }
+    function adminKey() {
+      return store.getItem('seogwang_admin_key') || '';
+    }
+
+    // 회원 명단 처리 (서버 주소가 있으면 구글 시트, 없으면 이 브라우저)
+    const memberDB = {
+      async signup(d) {
+        if (useServer()) return callServer('signup', d);
+        const list = getLocalMembers();
+        if (list.some(m => m.id === d.id)) throw new Error('이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.');
+        list.push({ ...d, status: 'pending', requestedAt: new Date().toLocaleString('ko-KR') });
+        saveLocalMembers(list);
+        return { ok: true };
+      },
+      async login(id, pwHash, rawPw) {
+        if (useServer()) return callServer('login', { id, pwHash });
+        const m = getLocalMembers().find(x => x.id === id);
+        const match = m && (m.pwHash ? m.pwHash === pwHash : m.pw === rawPw);
+        if (!match) return { ok: true, result: 'invalid' };
+        return { ok: true, result: m.status, name: m.name, position: m.position };
+      },
+      async list() {
+        if (useServer()) return (await callServer('list', { adminKey: adminKey() })).members || [];
+        return getLocalMembers();
+      },
+      async setStatus(id, status) {
+        if (useServer()) return callServer('setStatus', { adminKey: adminKey(), id, status });
+        const list = getLocalMembers();
+        const m = list.find(x => x.id === id);
+        if (m) { m.status = status; saveLocalMembers(list); }
+        return { ok: true };
+      },
+      async remove(id) {
+        if (useServer()) return callServer('remove', { adminKey: adminKey(), id });
+        saveLocalMembers(getLocalMembers().filter(x => x.id !== id));
+        return { ok: true };
+      }
+    };
+
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function setBusy(btn, busy, busyText) {
+      if (!btn) return;
+      if (busy) { btn.dataset.label = btn.textContent; btn.textContent = busyText; btn.disabled = true; btn.classList.add('opacity-60'); }
+      else { btn.textContent = btn.dataset.label || btn.textContent; btn.disabled = false; btn.classList.remove('opacity-60'); }
     }
 
     function openSignupModal() {
@@ -1415,37 +1489,34 @@
       document.getElementById('loginModal').classList.remove('hidden');
     }
 
-    function handleSignup(e) {
+    async function handleSignup(e) {
       e.preventDefault();
       const v = id => document.getElementById(id).value.trim();
-      const data = {
-        name: v('suName'),
-        position: v('suPosition'),
-        church: v('suChurch'),
-        group: v('suGroup'),
-        phone: v('suPhone'),
-        id: v('suId'),
-        pw: v('suPw')
-      };
-      if (data.pw !== v('suPw2')) {
+      const pw = v('suPw');
+      if (pw !== v('suPw2')) {
         uiAlert('비밀번호가 서로 일치하지 않습니다. 다시 확인해 주세요.');
         return;
       }
-      if (['admin', '윤재환', ADMIN_ID].includes(data.id)) {
+      const id = v('suId');
+      if (['admin', '윤재환', ADMIN_ID].includes(id)) {
         uiAlert('사용할 수 없는 아이디입니다. 다른 아이디를 입력해 주세요.');
         return;
       }
-      const members = getMembers();
-      if (members.some(m => m.id === data.id)) {
-        uiAlert('이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.');
+      const data = {
+        name: v('suName'), position: v('suPosition'), church: v('suChurch'),
+        group: v('suGroup'), phone: v('suPhone'), id,
+        pwHash: await sha256(pw)
+      };
+      const btn = e.target.querySelector('button[type="submit"]');
+      setBusy(btn, true, '신청하는 중…');
+      try {
+        await memberDB.signup(data);
+      } catch (err) {
+        uiAlert(err.message);
         return;
+      } finally {
+        setBusy(btn, false);
       }
-      data.status = 'pending';
-      data.requestedAt = new Date().toLocaleString('ko-KR');
-      members.push(data);
-      saveMembers(members);
-      notifyAdmin(data);
-
       e.target.reset();
       document.getElementById('suChurch').value = '서광교회';
       closeSignupModal();
@@ -1453,27 +1524,18 @@
       uiAlert(`${data.name}님, 가입 신청이 완료되었습니다.\n관리자 승인 후 로그인하실 수 있습니다.`);
     }
 
-    // 관리자 이메일 알림 (SIGNUP_NOTIFY_URL이 설정된 경우에만)
-    function notifyAdmin(m) {
-      if (!SIGNUP_NOTIFY_URL) return;
-      fetch(SIGNUP_NOTIFY_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
-          _subject: `[서광교회 홈페이지] 새 회원가입 신청 - ${m.name} ${m.position}`,
-          이름: m.name, 직분: m.position, 교회: m.church, 신도회: m.group,
-          연락처: m.phone || '-', 아이디: m.id, 신청일시: m.requestedAt,
-          안내: '홈페이지에 관리자로 로그인하여 [가입 승인]에서 승인해 주세요.'
-        })
-      }).catch(err => console.error('관리자 알림 전송 실패:', err));
-    }
-
-    function updatePendingBadge() {
+    async function updatePendingBadge() {
       const badge = document.getElementById('pendingBadge');
-      if (!badge) return;
-      const n = getMembers().filter(m => m.status === 'pending').length;
-      badge.textContent = n;
-      badge.classList.toggle('hidden', n === 0);
+      if (!badge || store.getItem('seogwang_role') !== 'admin') return 0;
+      try {
+        const n = (await memberDB.list()).filter(m => m.status === 'pending').length;
+        badge.textContent = n;
+        badge.classList.toggle('hidden', n === 0);
+        return n;
+      } catch (err) {
+        console.error(err);
+        return 0;
+      }
     }
 
     function openApprovalModal() {
@@ -1484,8 +1546,17 @@
       document.getElementById('approvalModal').classList.add('hidden');
     }
 
-    function renderApprovalList() {
-      const members = getMembers();
+    async function renderApprovalList() {
+      const pendingEl = document.getElementById('pendingList');
+      const approvedEl = document.getElementById('approvedList');
+      pendingEl.innerHTML = approvedEl.innerHTML = '<p class="text-xs text-navyMain/50">불러오는 중…</p>';
+      let members;
+      try { members = await memberDB.list(); }
+      catch (err) {
+        pendingEl.innerHTML = `<p class="text-xs text-red-600 bg-red-50 rounded-xl p-3">${escapeHtml(err.message)}</p>`;
+        approvedEl.innerHTML = '';
+        return;
+      }
       const pending = members.filter(m => m.status === 'pending');
       const approved = members.filter(m => m.status === 'approved');
       document.getElementById('pendingCountText').textContent = pending.length;
@@ -1497,7 +1568,7 @@
           <p class="text-[11px] text-navyMain/45">신청 ${escapeHtml(m.requestedAt)}</p>
         </div>`;
 
-      document.getElementById('pendingList').innerHTML = pending.length
+      pendingEl.innerHTML = pending.length
         ? pending.map(m => `
           <div class="flex items-center justify-between gap-3 bg-creamBg border border-navyMain/10 rounded-xl p-3">
             ${info(m)}
@@ -1508,36 +1579,33 @@
           </div>`).join('')
         : '<p class="text-xs text-navyMain/50 bg-creamBg rounded-xl p-3">새로운 가입 신청이 없습니다.</p>';
 
-      document.getElementById('approvedList').innerHTML = approved.length
+      approvedEl.innerHTML = approved.length
         ? approved.map(m => `
           <div class="flex items-center justify-between gap-3 border border-navyMain/10 rounded-xl p-3">
             ${info(m)}
-            <button onclick="removeMember('${escapeHtml(m.id)}')" class="shrink-0 text-[11px] text-navyMain/50 hover:text-red-600 underline">삭제</button>
+            <button onclick="removeMember('${escapeHtml(m.id)}', '${escapeHtml(m.name)}')" class="shrink-0 text-[11px] text-navyMain/50 hover:text-red-600 underline">삭제</button>
           </div>`).join('')
         : '<p class="text-xs text-navyMain/50">아직 승인된 회원이 없습니다.</p>';
     }
 
-    function setMemberStatus(id, status) {
-      const members = getMembers();
-      const m = members.find(x => x.id === id);
-      if (!m) return;
-      m.status = status;
-      saveMembers(members);
-      renderApprovalList();
+    async function setMemberStatus(id, status) {
+      try { await memberDB.setStatus(id, status); }
+      catch (err) { uiAlert(err.message); return; }
+      await renderApprovalList();
       updatePendingBadge();
-      showToast(status === 'approved' ? `${m.name} ${m.position}님 가입을 승인했습니다.` : `${m.name}님 가입 신청을 거절했습니다.`);
+      showToast(status === 'approved' ? '가입을 승인했습니다.' : '가입 신청을 거절했습니다.');
     }
 
-    async function removeMember(id) {
-      const members = getMembers();
-      const m = members.find(x => x.id === id);
-      if (!m || !(await uiConfirm(`${m.name}님의 회원 정보를 삭제하시겠습니까?`))) return;
-      saveMembers(members.filter(x => x.id !== id));
-      renderApprovalList();
+    async function removeMember(id, name) {
+      if (!(await uiConfirm(`${name}님의 회원 정보를 삭제하시겠습니까?`))) return;
+      try { await memberDB.remove(id); }
+      catch (err) { uiAlert(err.message); return; }
+      await renderApprovalList();
       showToast('회원 정보가 삭제되었습니다.');
     }
 
-    /* ==================== 교재 (로그인 회원 전용) ==================== */
+    
+/* ==================== 교재 (로그인 회원 전용) ==================== */
     // 교재 주소는 화면에 미리 넣어두지 않고, 로그인한 경우에만 버튼에 연결합니다.
     const STUDY_URL = 'https://service-2026-6626.ai.studio';
 
