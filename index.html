@@ -117,14 +117,18 @@
     </div>
   </header>
 
-  <!-- 관리자 로그인 상태 배너 -->
+  <!-- 관리자 로그인 상태 배너 (관리자 권한 전용) -->
   <div id="adminBanner" class="hidden bg-navyMain text-creamBg text-xs sm:text-sm py-2.5 px-5">
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="inline-block w-2 h-2 rounded-full bg-bandGreen"></span>
         <span id="welcomeUserMsg" class="font-medium">관리자(윤재환 담임목사님)로 로그인되었습니다. 설교 영상 등록 및 관리가 가능합니다.</span>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
+        <button onclick="openAdminLogModal()" class="bg-skyChurch hover:brightness-110 text-white text-xs font-semibold px-3 py-1 rounded-full transition inline-flex items-center gap-1.5">
+          <span>접속 기록 · 회원 현황</span>
+          <span id="loginLogBadge" class="bg-white text-navyMain text-[10px] font-extrabold px-1.5 rounded-full">0</span>
+        </button>
         <button onclick="openSermonModal()" class="bg-sageBtn hover:bg-sageBtnHover text-white text-xs font-semibold px-3 py-1 rounded-full transition">
           + 새 설교(밴드) 등록
         </button>
@@ -460,44 +464,175 @@
     </div>
   </footer>
 
-  <!-- ==================== 로그인 모달창 ==================== -->
-  <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-navyMain/10 relative">
+  <!-- ==================== 로그인 모달창 (내부 회원가입 포함) ==================== -->
+  <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-navyMain/10 relative my-8">
       <button onclick="closeLoginModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full hover:bg-cardBeige flex items-center justify-center text-navyMain/60">
         ✕
       </button>
 
       <div class="flex items-center gap-3 mb-5">
-        <img src="data:image/png;base64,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" alt="서광교회 로고" class="w-9 h-9 object-contain" />
+        <img src="data:image/png;base64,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" alt="서광교회 로고" class="w-10 h-10 object-contain" />
         <div>
-          <h3 class="text-lg font-bold text-navyMain">서광교회 로그인</h3>
-          <p class="text-xs text-navyMain/60">성도 및 교역자 관리자 로그인</p>
+          <h3 id="authModalTitle" class="text-lg font-bold text-navyMain">서광교회 로그인</h3>
+          <p id="authModalSub" class="text-xs text-navyMain/60">교역자 관리자 및 성도 로그인</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-1.5 bg-creamBg p-1 rounded-xl mb-5 text-xs font-semibold">
-        <button id="tabAdmin" onclick="switchLoginTab('admin')" class="py-2 rounded-lg bg-navyMain text-white transition">교역자 / 관리자</button>
-        <button id="tabMember" onclick="switchLoginTab('member')" class="py-2 rounded-lg text-navyMain/70 hover:text-navyMain transition">성도 로그인</button>
+      <!-- 3단 전환 탭: 교역자/관리자 | 성도 로그인 | 회원가입 -->
+      <div class="grid grid-cols-3 gap-1 bg-creamBg p-1 rounded-xl mb-5 text-xs font-semibold">
+        <button type="button" id="tabAdmin" onclick="switchLoginTab('admin')" class="py-2 rounded-lg bg-navyMain text-white transition">교역자 / 관리자</button>
+        <button type="button" id="tabMember" onclick="switchLoginTab('member')" class="py-2 rounded-lg text-navyMain/70 hover:text-navyMain transition">성도 로그인</button>
+        <button type="button" id="tabSignup" onclick="switchLoginTab('signup')" class="py-2 rounded-lg text-navyMain/70 hover:text-navyMain transition">회원가입</button>
       </div>
 
-      <form onsubmit="handleLogin(event)" class="space-y-4">
+      <!-- 1) 로그인 폼 -->
+      <form id="loginFormPanel" onsubmit="handleLogin(event)" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-navyMain mb-1">아이디</label>
-          <input id="loginIdInput" type="text" required placeholder="아이디를 입력하세요" class="w-full px-4 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
+          <label id="loginIdLabel" class="block text-xs font-semibold text-navyMain mb-1">관리자 이름 (아이디)</label>
+          <input id="loginIdInput" type="text" required placeholder="관리자 이름을 입력하세요" class="w-full px-4 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-navyMain mb-1">비밀번호</label>
           <input id="loginPwInput" type="password" required placeholder="비밀번호를 입력하세요" class="w-full px-4 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
         </div>
 
-        <p id="loginHintText" class="text-[11px] text-navyMain/60 bg-creamBg p-2.5 rounded-lg">
-          * 기본 테스트 계정: 아이디 <strong class="text-navyMain">admin</strong> / 비밀번호 <strong class="text-navyMain">1234</strong> (로그인 시 설교 영상 등록 기능 활성화)
-        </p>
-
         <button type="submit" class="w-full bg-navyMain hover:bg-navyHover text-white font-bold text-sm py-3 rounded-xl transition shadow-sm">
           로그인하기
         </button>
+
+        <div class="pt-2 border-t border-navyMain/10 flex items-center justify-between text-xs">
+          <span class="text-navyMain/60">아직 회원이 아니신가요?</span>
+          <button type="button" onclick="switchLoginTab('signup')" class="font-bold text-sageBtnHover hover:underline">
+            회원가입하기 →
+          </button>
+        </div>
       </form>
+
+      <!-- 2) 로그인 창 내부 회원가입 폼 (기준: 이름 · 교회 · 직분 순) -->
+      <form id="signupFormPanel" onsubmit="handleSignup(event)" class="hidden space-y-3.5">
+        <!-- 회원가입 기준 안내 박스 -->
+        <div class="bg-creamBg border border-navyMain/10 rounded-xl p-3 text-[11px] text-navyMain/80 leading-relaxed">
+          <p class="font-bold text-navyMain mb-1">📋 서광교회 회원가입 기준</p>
+          <ul class="space-y-0.5 list-disc list-inside text-navyMain/75">
+            <li><span class="font-semibold text-navyMain">이름:</span> 실명 2~10자 (한글 또는 영문)</li>
+            <li><span class="font-semibold text-navyMain">교회:</span> 출석 교회명 2자 이상 필수 기입</li>
+            <li><span class="font-semibold text-navyMain">직분:</span> 현재 섬기는 직분 필수 선택</li>
+            <li><span class="font-semibold text-navyMain">계정:</span> 아이디 3자 이상 · 비밀번호 4자 이상</li>
+          </ul>
+        </div>
+
+        <!-- 1. 이름 -->
+        <div>
+          <label class="block text-xs font-semibold text-navyMain mb-1">1. 이름 <span class="text-red-500">*</span></label>
+          <input id="signupNameInput" type="text" required minlength="2" maxlength="10" placeholder="실명을 입력하세요 (2~10자)" class="w-full px-4 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
+        </div>
+
+        <!-- 2. 교회 -->
+        <div>
+          <label class="block text-xs font-semibold text-navyMain mb-1">2. 교회 <span class="text-red-500">*</span></label>
+          <input id="signupChurchInput" type="text" required minlength="2" value="서광교회" placeholder="출석 교회명을 입력하세요 (예: 서광교회)" class="w-full px-4 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
+        </div>
+
+        <!-- 3. 직분 -->
+        <div>
+          <label class="block text-xs font-semibold text-navyMain mb-1">3. 직분 <span class="text-red-500">*</span></label>
+          <select id="signupPositionInput" required class="w-full px-4 py-2.5 rounded-xl border border-navyMain/20 text-sm bg-white focus:outline-none focus:border-navyMain">
+            <option value="">직분을 선택하세요</option>
+            <option value="성도">성도</option>
+            <option value="새가족">새가족</option>
+            <option value="청년·학생">청년·학생</option>
+            <option value="집사">집사</option>
+            <option value="안수집사">안수집사</option>
+            <option value="권사">권사</option>
+            <option value="장로">장로</option>
+            <option value="전도사">전도사</option>
+            <option value="목사">목사</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-semibold text-navyMain mb-1">아이디 <span class="text-red-500">*</span></label>
+            <input id="signupIdInput" type="text" required minlength="3" placeholder="3자 이상 입력" class="w-full px-3.5 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-navyMain mb-1">비밀번호 <span class="text-red-500">*</span></label>
+            <input id="signupPwInput" type="password" required minlength="4" placeholder="4자 이상 입력" class="w-full px-3.5 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full bg-sageBtn hover:bg-sageBtnHover text-white font-bold text-sm py-3 rounded-xl transition shadow-sm">
+          가입하고 바로 로그인하기
+        </button>
+
+        <div class="pt-2 border-t border-navyMain/10 flex items-center justify-between text-xs">
+          <span class="text-navyMain/60">이미 가입하셨나요?</span>
+          <button type="button" onclick="switchLoginTab('member')" class="font-bold text-navyMain hover:underline">
+            ← 성도 로그인으로 돌아가기
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 관리자 전용 접속 기록 및 회원 현황 모달 ==================== -->
+  <div id="adminLogModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-navyMain/10 relative my-8">
+      <button onclick="closeAdminLogModal()" class="absolute top-5 right-5 w-9 h-9 rounded-full hover:bg-cardBeige flex items-center justify-center text-navyMain/60">
+        ✕
+      </button>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pr-8">
+        <div>
+          <span class="inline-block bg-navyMain text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1">관리자 전용 권한</span>
+          <h3 class="text-xl font-bold text-navyMain">로그인 접속 기록 및 가입 회원 현황</h3>
+          <p class="text-xs text-navyMain/65 mt-0.5">관리자 권한으로 로그인한 경우에만 누가 언제 로그인했는지 열람할 수 있습니다.</p>
+        </div>
+        <button onclick="clearLoginLogs()" class="text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 px-3 py-1.5 rounded-full transition">
+          접속 기록 초기화
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 mb-4 text-xs font-semibold">
+        <button type="button" id="adminSubTabLogs" onclick="switchAdminSubTab('logs')" class="px-4 py-2 rounded-full bg-navyMain text-white transition">
+          로그인 접속 기록 (<span id="logTotalCount">0</span>건)
+        </button>
+        <button type="button" id="adminSubTabMembers" onclick="switchAdminSubTab('members')" class="px-4 py-2 rounded-full bg-creamBg text-navyMain hover:bg-cardBeige transition">
+          가입 회원 명단 (<span id="memberTotalCount">0</span>명)
+        </button>
+      </div>
+
+      <div id="adminLogsPanel" class="overflow-x-auto border border-navyMain/10 rounded-2xl max-h-[380px]">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="bg-creamBg text-navyMain/80 sticky top-0 border-b border-navyMain/10">
+            <tr>
+              <th class="py-3 px-4 font-bold">접속 일시</th>
+              <th class="py-3 px-4 font-bold">이름 (아이디)</th>
+              <th class="py-3 px-4 font-bold">출석교회</th>
+              <th class="py-3 px-4 font-bold">직분</th>
+              <th class="py-3 px-4 font-bold">구분</th>
+            </tr>
+          </thead>
+          <tbody id="loginLogTableBody" class="divide-y divide-navyMain/10 bg-white">
+          </tbody>
+        </table>
+      </div>
+
+      <div id="adminMembersPanel" class="hidden overflow-x-auto border border-navyMain/10 rounded-2xl max-h-[380px]">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="bg-creamBg text-navyMain/80 sticky top-0 border-b border-navyMain/10">
+            <tr>
+              <th class="py-3 px-4 font-bold">이름 (아이디)</th>
+              <th class="py-3 px-4 font-bold">출석교회</th>
+              <th class="py-3 px-4 font-bold">직분</th>
+              <th class="py-3 px-4 font-bold">가입일</th>
+            </tr>
+          </thead>
+          <tbody id="memberRosterTableBody" class="divide-y divide-navyMain/10 bg-white">
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -577,7 +712,7 @@
         events: [
           { date: "1월 1일 (금)", liturgy: "신년감사", special: "송구영신예배", note: "", tags: ["절기"] },
           { date: "1월 3일 (주일)", liturgy: "신년 첫 주일", special: "월삭예배", note: "신년 특별새벽예배 주간, 제직회", tags: ["월삭"] },
-          { date: "1월 10일 (주일)", liturgy: "주현절 첫째주일", special: "제직 헌신예배", note: "각 부서 월례회", tags: ["헌신"] },
+          { date: "1월 10일 (주일)", liturgy: "주님의 수세주일", special: "제직 헌신예배", note: "각 부서 월례회", tags: ["헌신"] },
           { date: "1월 17일 (주일)", liturgy: "주현절 둘째주일", special: "", note: "", tags: [] },
           { date: "1월 24일 (주일)", liturgy: "주현절 셋째주일", special: "", note: "", tags: [] },
           { date: "1월 31일 (주일)", liturgy: "주현절 넷째주일", special: "", note: "공인웅 목사님 설교", tags: [] }
@@ -838,22 +973,93 @@
       `).join('');
     }
 
+    const defaultMembers = [
+      {
+        id: "kimsg",
+        pw: "1234",
+        name: "김성광",
+        church: "서광교회",
+        position: "안수집사",
+        joinedAt: "2026. 11. 15"
+      },
+      {
+        id: "leeeh",
+        pw: "1234",
+        name: "이은혜",
+        church: "서광교회",
+        position: "권사",
+        joinedAt: "2026. 11. 28"
+      }
+    ];
+
+    let registeredMembers = JSON.parse(localStorage.getItem('seogwang_members_v10')) || defaultMembers;
+    let loginHistoryLogs = JSON.parse(localStorage.getItem('seogwang_login_logs_v10')) || [];
+
+    function saveMembers() {
+      localStorage.setItem('seogwang_members_v10', JSON.stringify(registeredMembers));
+    }
+
+    function recordLoginEvent({ name, id, church, position, roleLabel }) {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const timestamp = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+      loginHistoryLogs.unshift({
+        timestamp,
+        name,
+        id,
+        church,
+        position,
+        roleLabel
+      });
+      localStorage.setItem('seogwang_login_logs_v10', JSON.stringify(loginHistoryLogs));
+      updateAdminBadges();
+    }
+
+    function updateAdminBadges() {
+      const badge = document.getElementById('loginLogBadge');
+      if (badge) badge.textContent = loginHistoryLogs.length;
+    }
+
     let loginRoleTab = 'admin';
 
     function switchLoginTab(role) {
       loginRoleTab = role;
       const tabAdmin = document.getElementById('tabAdmin');
       const tabMember = document.getElementById('tabMember');
-      const hint = document.getElementById('loginHintText');
+      const tabSignup = document.getElementById('tabSignup');
+      const loginFormPanel = document.getElementById('loginFormPanel');
+      const signupFormPanel = document.getElementById('signupFormPanel');
+      const authModalTitle = document.getElementById('authModalTitle');
+      const authModalSub = document.getElementById('authModalSub');
+      const loginIdLabel = document.getElementById('loginIdLabel');
+      const loginIdInput = document.getElementById('loginIdInput');
 
-      if (role === 'admin') {
-        tabAdmin.className = 'py-2 rounded-lg bg-navyMain text-white transition';
-        tabMember.className = 'py-2 rounded-lg text-navyMain/70 hover:text-navyMain transition';
-        hint.innerHTML = '* 기본 테스트 계정: 아이디 <strong class="text-navyMain">admin</strong> / 비밀번호 <strong class="text-navyMain">1234</strong> (로그인 시 설교 영상 등록 가능)';
+      const activeClass = 'py-2 rounded-lg bg-navyMain text-white transition';
+      const inactiveClass = 'py-2 rounded-lg text-navyMain/70 hover:text-navyMain transition';
+
+      tabAdmin.className = role === 'admin' ? activeClass : inactiveClass;
+      tabMember.className = role === 'member' ? activeClass : inactiveClass;
+      tabSignup.className = role === 'signup' ? activeClass : inactiveClass;
+
+      if (role === 'signup') {
+        loginFormPanel.classList.add('hidden');
+        signupFormPanel.classList.remove('hidden');
+        authModalTitle.textContent = '서광교회 회원가입';
+        authModalSub.textContent = '기준 순서: 이름 · 교회 · 직분';
       } else {
-        tabMember.className = 'py-2 rounded-lg bg-navyMain text-white transition';
-        tabAdmin.className = 'py-2 rounded-lg text-navyMain/70 hover:text-navyMain transition';
-        hint.innerHTML = '* 서광교회 성도님 계정으로 로그인하시면 교회 소식 및 밴드 연동 서비스를 이용하실 수 있습니다.';
+        signupFormPanel.classList.add('hidden');
+        loginFormPanel.classList.remove('hidden');
+        authModalTitle.textContent = '서광교회 로그인';
+        if (role === 'admin') {
+          authModalSub.textContent = '교역자 및 관리자 전용 로그인';
+          loginIdLabel.textContent = '관리자 이름';
+          loginIdInput.placeholder = '관리자 이름을 입력하세요';
+        } else {
+          authModalSub.textContent = '서광교회 성도 로그인';
+          loginIdLabel.textContent = '아이디';
+          loginIdInput.placeholder = '아이디를 입력하세요';
+        }
       }
     }
 
@@ -865,11 +1071,91 @@
         }
         return;
       }
+      switchLoginTab('admin');
       document.getElementById('loginModal').classList.remove('hidden');
     }
 
     function closeLoginModal() {
       document.getElementById('loginModal').classList.add('hidden');
+    }
+
+    function handleSignup(e) {
+      e.preventDefault();
+      const name = document.getElementById('signupNameInput').value.trim();
+      const church = document.getElementById('signupChurchInput').value.trim();
+      const position = document.getElementById('signupPositionInput').value.trim();
+      const id = document.getElementById('signupIdInput').value.trim();
+      const pw = document.getElementById('signupPwInput').value.trim();
+
+      // 회원가입 기준 검증 (1. 이름 -> 2. 교회 -> 3. 직분 -> 4. 계정)
+      const nameRegex = /^[가-힣a-zA-Z\s]{2,10}$/;
+      if (!nameRegex.test(name)) {
+        alert('[가입 기준 안내] 이름은 한글 또는 영문 2~10자 이내로 정확히 입력해 주세요.');
+        document.getElementById('signupNameInput').focus();
+        return;
+      }
+      if (church.length < 2) {
+        alert('[가입 기준 안내] 출석 교회명을 2자 이상 입력해 주세요.');
+        document.getElementById('signupChurchInput').focus();
+        return;
+      }
+      if (!position) {
+        alert('[가입 기준 안내] 직분을 반드시 선택해 주세요.');
+        document.getElementById('signupPositionInput').focus();
+        return;
+      }
+      if (id.length < 3) {
+        alert('[가입 기준 안내] 아이디는 3자 이상으로 설정해 주세요.');
+        document.getElementById('signupIdInput').focus();
+        return;
+      }
+      if (pw.length < 4) {
+        alert('[가입 기준 안내] 비밀번호는 4자 이상으로 설정해 주세요.');
+        document.getElementById('signupPwInput').focus();
+        return;
+      }
+      if (id === '윤재환' || registeredMembers.some(m => m.id === id)) {
+        alert('이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.');
+        document.getElementById('signupIdInput').focus();
+        return;
+      }
+
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const joinedAt = `${now.getFullYear()}. ${pad(now.getMonth() + 1)}. ${pad(now.getDate())}`;
+
+      const newMember = {
+        id,
+        pw,
+        name,
+        church,
+        position,
+        joinedAt
+      };
+      registeredMembers.unshift(newMember);
+      saveMembers();
+
+      // 가입 즉시 상단에 직분을 포함하여 자동 로그인 처리
+      const displayLabel = `${name} ${position}`;
+      localStorage.setItem('seogwang_user', displayLabel);
+      localStorage.setItem('seogwang_role', 'member');
+      recordLoginEvent({
+        name,
+        id,
+        church,
+        position,
+        roleLabel: '성도 회원'
+      });
+
+      document.getElementById('signupNameInput').value = '';
+      document.getElementById('signupChurchInput').value = '서광교회';
+      document.getElementById('signupPositionInput').value = '';
+      document.getElementById('signupIdInput').value = '';
+      document.getElementById('signupPwInput').value = '';
+
+      closeLoginModal();
+      updateAuthUI();
+      showToast(`${church} ${displayLabel}님, 가입 및 로그인이 완료되었습니다!`);
     }
 
     function handleLogin(e) {
@@ -878,11 +1164,291 @@
       const pw = document.getElementById('loginPwInput').value.trim();
 
       if (loginRoleTab === 'admin') {
-        if ((id === 'admin' && pw === '1234') || (id === '윤재환' && pw === '1234')) {
+        if (id === '윤재환' && pw === '3200') {
           localStorage.setItem('seogwang_user', '윤재환 담임목사');
           localStorage.setItem('seogwang_role', 'admin');
+          recordLoginEvent({
+            name: '윤재환',
+            id,
+            church: '한국기독교장로회 서광교회',
+            position: '담임목사',
+            roleLabel: '관리자'
+          });
           closeLoginModal();
           updateAuthUI();
+          showToast('윤재환 관리자님으로 로그인되었습니다.');
+        } else {
+          alert('관리자 이름 또는 비밀번호가 일치하지 않습니다.');
+        }
+      } else {
+        const member = registeredMembers.find(m => m.id === id && m.pw === pw);
+        if (!member) {
+          alert('아이디 또는 비밀번호가 일치하지 않거나 가입되지 않은 회원입니다. 회원가입 탭에서 먼저 가입해 주세요.');
+          return;
+        }
+        const displayLabel = `${member.name} ${member.position}`;
+        localStorage.setItem('seogwang_user', displayLabel);
+        localStorage.setItem('seogwang_role', 'member');
+        recordLoginEvent({
+          name: member.name,
+          id: member.id,
+          church: member.church,
+          position: member.position,
+          roleLabel: '성도 회원'
+        });
+        closeLoginModal();
+        updateAuthUI();
+        showToast(`${member.church} ${displayLabel}님, 환영합니다!`);
+      }
+    }
+
+    function openAdminLogModal() {
+      if (localStorage.getItem('seogwang_role') !== 'admin') {
+        alert('관리자 권한으로 로그인한 경우에만 접속 기록을 열람할 수 있습니다.');
+        return;
+      }
+      renderAdminLogTables();
+      document.getElementById('adminLogModal').classList.remove('hidden');
+    }
+
+    function closeAdminLogModal() {
+      document.getElementById('adminLogModal').classList.add('hidden');
+    }
+
+    function switchAdminSubTab(tab) {
+      const btnLogs = document.getElementById('adminSubTabLogs');
+      const btnMembers = document.getElementById('adminSubTabMembers');
+      const panelLogs = document.getElementById('adminLogsPanel');
+      const panelMembers = document.getElementById('adminMembersPanel');
+
+      if (tab === 'logs') {
+        btnLogs.className = 'px-4 py-2 rounded-full bg-navyMain text-white transition';
+        btnMembers.className = 'px-4 py-2 rounded-full bg-creamBg text-navyMain hover:bg-cardBeige transition';
+        panelLogs.classList.remove('hidden');
+        panelMembers.classList.add('hidden');
+      } else {
+        btnMembers.className = 'px-4 py-2 rounded-full bg-navyMain text-white transition';
+        btnLogs.className = 'px-4 py-2 rounded-full bg-creamBg text-navyMain hover:bg-cardBeige transition';
+        panelMembers.classList.remove('hidden');
+        panelLogs.classList.add('hidden');
+      }
+    }
+
+    function renderAdminLogTables() {
+      document.getElementById('logTotalCount').textContent = loginHistoryLogs.length;
+      document.getElementById('memberTotalCount').textContent = registeredMembers.length;
+
+      const logTbody = document.getElementById('loginLogTableBody');
+      if (loginHistoryLogs.length === 0) {
+        logTbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-navyMain/50 text-xs">기록된 로그인 이력이 없습니다.</td></tr>`;
+      } else {
+        logTbody.innerHTML = loginHistoryLogs.map(log => `
+          <tr class="hover:bg-creamBg/60 transition">
+            <td class="py-3 px-4 text-xs text-navyMain/70 whitespace-nowrap">${log.timestamp}</td>
+            <td class="py-3 px-4 font-bold text-navyMain">${log.name} <span class="text-xs font-normal text-navyMain/55">(@${log.id})</span></td>
+            <td class="py-3 px-4 text-navyMain/85">${log.church}</td>
+            <td class="py-3 px-4 font-semibold text-navyMain">${log.position}</td>
+            <td class="py-3 px-4">
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${log.roleLabel === '관리자' ? 'bg-navyMain text-white' : 'bg-sageBtn/20 text-navyMain'}">${log.roleLabel}</span>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      const memberTbody = document.getElementById('memberRosterTableBody');
+      if (registeredMembers.length === 0) {
+        memberTbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-navyMain/50 text-xs">가입된 회원이 없습니다.</td></tr>`;
+      } else {
+        memberTbody.innerHTML = registeredMembers.map(m => `
+          <tr class="hover:bg-creamBg/60 transition">
+            <td class="py-3 px-4 font-bold text-navyMain">${m.name} <span class="text-xs font-normal text-navyMain/55">(@${m.id})</span></td>
+            <td class="py-3 px-4 text-navyMain/85">${m.church}</td>
+            <td class="py-3 px-4 font-semibold text-navyMain">${m.position}</td>
+            <td class="py-3 px-4 text-xs text-navyMain/65">${m.joinedAt}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function clearLoginLogs() {
+      if (localStorage.getItem('seogwang_role') !== 'admin') return;
+      if (confirm('저장된 로그인 접속 기록을 모두 초기화하시겠습니까?')) {
+        loginHistoryLogs = [];
+        localStorage.setItem('seogwang_login_logs_v10', JSON.stringify(loginHistoryLogs));
+        updateAdminBadges();
+        renderAdminLogTables();
+        showToast('로그인 접속 기록이 초기화되었습니다.');
+      }
+    }
+
+    function logoutUser() {
+      localStorage.removeItem('seogwang_user');
+      localStorage.removeItem('seogwang_role');
+      updateAuthUI();
+      showToast('로그아웃 되었습니다.');
+    }
+
+    function updateAuthUI() {
+      const user = localStorage.getItem('seogwang_user');
+      const role = localStorage.getItem('seogwang_role');
+      const authHeaderText = document.getElementById('authHeaderText');
+      const adminBanner = document.getElementById('adminBanner');
+      const addSermonInlineBtn = document.getElementById('addSermonInlineBtn');
+
+      updateAdminBadges();
+
+      if (user) {
+        authHeaderText.textContent = user;
+        if (role === 'admin') {
+          adminBanner.classList.remove('hidden');
+          addSermonInlineBtn.classList.remove('hidden');
+        } else {
+          adminBanner.classList.add('hidden');
+          addSermonInlineBtn.classList.add('hidden');
+        }
+      } else {
+        authHeaderText.textContent = '로그인';
+        adminBanner.classList.add('hidden');
+        addSermonInlineBtn.classList.add('hidden');
+      }
+      renderSermons();
+    }
+          showToast('관리자로 로그인되었습니다.');
+        } else {
+          alert('관리자 아이디 또는 비밀번호가 일치하지 않습니다.');
+        }
+      } else {
+        const member = registeredMembers.find(m => m.id === id && m.pw === pw);
+        if (!member) {
+          alert('아이디 또는 비밀번호가 일치하지 않거나 가입되지 않은 회원입니다. 회원가입 탭에서 먼저 가입해 주세요.');
+          return;
+        }
+        localStorage.setItem('seogwang_user', `${member.name} ${member.position}`);
+        localStorage.setItem('seogwang_role', 'member');
+        recordLoginEvent({
+          name: member.name,
+          id: member.id,
+          church: member.church,
+          position: member.position,
+          roleLabel: '성도 회원'
+        });
+        closeLoginModal();
+        updateAuthUI();
+        showToast(`${member.name} ${member.position}님, 환영합니다!`);
+      }
+    }
+
+    function openAdminLogModal() {
+      if (localStorage.getItem('seogwang_role') !== 'admin') {
+        alert('관리자 권한으로 로그인한 경우에만 접속 기록을 열람할 수 있습니다.');
+        return;
+      }
+      renderAdminLogTables();
+      document.getElementById('adminLogModal').classList.remove('hidden');
+    }
+
+    function closeAdminLogModal() {
+      document.getElementById('adminLogModal').classList.add('hidden');
+    }
+
+    function switchAdminSubTab(tab) {
+      const btnLogs = document.getElementById('adminSubTabLogs');
+      const btnMembers = document.getElementById('adminSubTabMembers');
+      const panelLogs = document.getElementById('adminLogsPanel');
+      const panelMembers = document.getElementById('adminMembersPanel');
+
+      if (tab === 'logs') {
+        btnLogs.className = 'px-4 py-2 rounded-full bg-navyMain text-white transition';
+        btnMembers.className = 'px-4 py-2 rounded-full bg-creamBg text-navyMain hover:bg-cardBeige transition';
+        panelLogs.classList.remove('hidden');
+        panelMembers.classList.add('hidden');
+      } else {
+        btnMembers.className = 'px-4 py-2 rounded-full bg-navyMain text-white transition';
+        btnLogs.className = 'px-4 py-2 rounded-full bg-creamBg text-navyMain hover:bg-cardBeige transition';
+        panelMembers.classList.remove('hidden');
+        panelLogs.classList.add('hidden');
+      }
+    }
+
+    function renderAdminLogTables() {
+      document.getElementById('logTotalCount').textContent = loginHistoryLogs.length;
+      document.getElementById('memberTotalCount').textContent = registeredMembers.length;
+
+      const logTbody = document.getElementById('loginLogTableBody');
+      if (loginHistoryLogs.length === 0) {
+        logTbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-navyMain/50 text-xs">기록된 로그인 이력이 없습니다.</td></tr>`;
+      } else {
+        logTbody.innerHTML = loginHistoryLogs.map(log => `
+          <tr class="hover:bg-creamBg/60 transition">
+            <td class="py-3 px-4 text-xs text-navyMain/70 whitespace-nowrap">${log.timestamp}</td>
+            <td class="py-3 px-4 font-bold text-navyMain">${log.name} <span class="text-xs font-normal text-navyMain/55">(@${log.id})</span></td>
+            <td class="py-3 px-4 text-navyMain/85">${log.church}</td>
+            <td class="py-3 px-4 font-semibold text-navyMain">${log.position}</td>
+            <td class="py-3 px-4">
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${log.roleLabel === '관리자' ? 'bg-navyMain text-white' : 'bg-sageBtn/20 text-navyMain'}">${log.roleLabel}</span>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      const memberTbody = document.getElementById('memberRosterTableBody');
+      if (registeredMembers.length === 0) {
+        memberTbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-navyMain/50 text-xs">가입된 회원이 없습니다.</td></tr>`;
+      } else {
+        memberTbody.innerHTML = registeredMembers.map(m => `
+          <tr class="hover:bg-creamBg/60 transition">
+            <td class="py-3 px-4 font-bold text-navyMain">${m.name} <span class="text-xs font-normal text-navyMain/55">(@${m.id})</span></td>
+            <td class="py-3 px-4 text-navyMain/85">${m.church}</td>
+            <td class="py-3 px-4 font-semibold text-navyMain">${m.position}</td>
+            <td class="py-3 px-4 text-xs text-navyMain/65">${m.joinedAt}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function clearLoginLogs() {
+      if (localStorage.getItem('seogwang_role') !== 'admin') return;
+      if (confirm('저장된 로그인 접속 기록을 모두 초기화하시겠습니까?')) {
+        loginHistoryLogs = [];
+        localStorage.setItem('seogwang_login_logs_v8', JSON.stringify(loginHistoryLogs));
+        updateAdminBadges();
+        renderAdminLogTables();
+        showToast('로그인 접속 기록이 초기화되었습니다.');
+      }
+    }
+
+    function logoutUser() {
+      localStorage.removeItem('seogwang_user');
+      localStorage.removeItem('seogwang_role');
+      updateAuthUI();
+      showToast('로그아웃 되었습니다.');
+    }
+
+    function updateAuthUI() {
+      const user = localStorage.getItem('seogwang_user');
+      const role = localStorage.getItem('seogwang_role');
+      const authHeaderText = document.getElementById('authHeaderText');
+      const adminBanner = document.getElementById('adminBanner');
+      const addSermonInlineBtn = document.getElementById('addSermonInlineBtn');
+
+      updateAdminBadges();
+
+      if (user) {
+        authHeaderText.textContent = user;
+        if (role === 'admin') {
+          adminBanner.classList.remove('hidden');
+          addSermonInlineBtn.classList.remove('hidden');
+        } else {
+          adminBanner.classList.add('hidden');
+          addSermonInlineBtn.classList.add('hidden');
+        }
+      } else {
+        authHeaderText.textContent = '로그인';
+        adminBanner.classList.add('hidden');
+        addSermonInlineBtn.classList.add('hidden');
+      }
+      renderSermons();
+    }
           showToast('관리자로 로그인되었습니다.');
         } else {
           alert('관리자 아이디 또는 비밀번호가 일치하지 않습니다. (기본값: admin / 1234)');
