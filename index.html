@@ -128,6 +128,11 @@
       background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 70%);
     }
 
+    /* 설교 영상 '크게 보기' (전체화면이 안 되는 기기용) */
+    #vpBox:fullscreen, #vpBox.vp-pseudo-full { max-width: none; width: 100vw; height: 100vh; padding: 12px; background: #000; display: flex; flex-direction: column; justify-content: center; }
+    #vpBox.vp-pseudo-full { position: fixed; inset: 0; z-index: 70; }
+    #vpBox:fullscreen #vpScreen, #vpBox.vp-pseudo-full #vpScreen { aspect-ratio: 16 / 9; width: min(100%, calc((100vh - 120px) * 16 / 9)); margin: 0 auto; }
+
     /* 성탄 인사 카드 */
     .xcard-title { font-family: 'Nanum Brush Script', 'Noto Serif KR', cursive; text-shadow: 0 2px 10px rgba(0,0,0,0.25); }
     .xc-sway { transform-box: view-box; animation: xcSway ease-in-out infinite; }
@@ -579,7 +584,6 @@
           <span class="self-start bg-[#FF0000]/10 text-[#CC0000] text-xs font-bold px-3 py-1 rounded-full">▶ 유튜브 최신 영상</span>
           <h3 class="text-lg sm:text-xl font-bold text-navyMain leading-snug">가장 최근에 올라온<br class="hidden lg:inline" /> 서광교회 설교 영상입니다</h3>
           <p class="text-xs sm:text-sm text-navyMain/70 leading-relaxed">교회 유튜브 채널에 새 영상이 올라오면 이곳에 자동으로 바뀌어 나타납니다.</p>
-          <a id="ytChannelLink" href="#" target="_blank" rel="noopener noreferrer" class="self-start bg-[#FF0000] hover:brightness-95 text-white text-sm font-bold px-5 py-2.5 rounded-full transition">유튜브 채널 바로가기 ↗</a>
         </div>
       </div>
 
@@ -965,18 +969,26 @@
     </div>
   </div>
 
-  <!-- ==================== 유튜브 영상 재생 창 ==================== -->
-  <div id="videoModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onclick="if (event.target === this) closeVideo()">
-    <div class="w-full max-w-4xl">
+  <!-- ==================== 설교 영상 재생 창 (유튜브로 넘어가지 않는 전용 화면) ==================== -->
+  <div id="videoModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-4" onclick="if (event.target === this) closeVideo()">
+    <div id="vpBox" class="w-full max-w-4xl">
       <div class="flex items-center justify-between mb-2.5 gap-3">
         <p id="videoModalTitle" class="text-white font-bold text-sm sm:text-base truncate"></p>
-        <div class="flex items-center gap-2 shrink-0">
-          <a id="videoModalYtLink" href="#" target="_blank" rel="noopener noreferrer" class="text-white/80 hover:text-white text-xs underline">유튜브에서 보기 ↗</a>
-          <button onclick="closeVideo()" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center" aria-label="닫기">✕</button>
+        <button onclick="closeVideo()" class="shrink-0 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center" aria-label="닫기">✕</button>
+      </div>
+      <div id="vpScreen" class="relative w-full rounded-2xl overflow-hidden bg-black shadow-2xl" style="aspect-ratio:16/9">
+        <div id="vpPlayer" class="absolute inset-0 w-full h-full"></div>
+        <!-- 영상 위 투명 덮개: 유튜브 제목·채널·로고·추천영상을 눌러 유튜브로 넘어가지 못하게 막음 -->
+        <div id="vpShield" class="absolute inset-0 z-10 cursor-pointer" onclick="vpToggle()" aria-hidden="true"></div>
+        <div id="vpBig" class="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+          <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-black/55 text-white text-2xl sm:text-3xl flex items-center justify-center pl-1">▶</span>
         </div>
       </div>
-      <div class="relative w-full rounded-2xl overflow-hidden bg-black shadow-2xl" style="aspect-ratio:16/9">
-        <iframe id="videoFrame" class="absolute inset-0 w-full h-full" src="about:blank" title="설교 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      <div class="mt-3 flex items-center gap-3 text-white">
+        <button id="vpPlayBtn" onclick="vpToggle()" class="shrink-0 w-12 h-12 rounded-full bg-white text-navyMain text-lg font-bold flex items-center justify-center" aria-label="재생/일시정지">▶</button>
+        <span id="vpTime" class="shrink-0 text-xs sm:text-sm tabular-nums text-white/85">0:00 / 0:00</span>
+        <input id="vpSeek" type="range" min="0" max="1000" value="0" class="flex-1 accent-[#D9A43A] h-2 cursor-pointer" aria-label="재생 위치" oninput="vpSeekTo(this.value)" />
+        <button onclick="vpFullscreen()" class="shrink-0 px-3 sm:px-4 h-10 rounded-full bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-semibold" aria-label="크게 보기">⛶ 크게 보기</button>
       </div>
     </div>
   </div>
@@ -1380,7 +1392,6 @@
       }
       const uploads = 'UU' + YT_CHANNEL_ID.slice(2);
       document.getElementById('ytLatestFrame').src = `https://www.youtube-nocookie.com/embed/videoseries?list=${uploads}&rel=0`;
-      document.getElementById('ytChannelLink').href = `https://www.youtube.com/channel/${YT_CHANNEL_ID}`;
       document.getElementById('ytLatestBox').style.display = '';
     }
     setupYouTubeLatest();
@@ -1414,13 +1425,82 @@
       const id = item && getYouTubeId(item.bandUrl);
       if (!id) return;
       document.getElementById('videoModalTitle').textContent = `${item.title} · ${item.scripture}`;
-      document.getElementById('videoModalYtLink').href = `https://www.youtube.com/watch?v=${id}`;
-      document.getElementById('videoFrame').src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
       document.getElementById('videoModal').classList.remove('hidden');
+      vpStart(id);
     }
     function closeVideo() {
-      document.getElementById('videoFrame').src = 'about:blank';
+      vpStop();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      document.getElementById('vpBox').classList.remove('vp-pseudo-full');
       document.getElementById('videoModal').classList.add('hidden');
+    }
+
+    /* ---------- 설교 영상 전용 재생기 (유튜브 화면 조작은 막고 우리 버튼으로만) ---------- */
+    let vpPlayer = null, vpTimer = null, vpApiPromise = null;
+    function vpLoadApi() {
+      if (window.YT && window.YT.Player) return Promise.resolve();
+      if (vpApiPromise) return vpApiPromise;
+      vpApiPromise = new Promise((resolve, reject) => {
+        window.onYouTubeIframeAPIReady = () => resolve();
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.onerror = () => { vpApiPromise = null; reject(new Error('영상을 불러오지 못했습니다.')); };
+        document.head.appendChild(tag);
+      });
+      return vpApiPromise;
+    }
+    const vpFmt = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+    function vpDraw() {
+      if (!vpPlayer || !vpPlayer.getDuration) return;
+      const d = vpPlayer.getDuration() || 0, c = vpPlayer.getCurrentTime() || 0;
+      document.getElementById('vpTime').textContent = `${vpFmt(c)} / ${vpFmt(d)}`;
+      if (document.activeElement !== document.getElementById('vpSeek')) document.getElementById('vpSeek').value = d ? Math.round(c / d * 1000) : 0;
+      const playing = vpPlayer.getPlayerState && vpPlayer.getPlayerState() === 1;
+      document.getElementById('vpPlayBtn').textContent = playing ? '❚❚' : '▶';
+      document.getElementById('vpBig').style.display = playing ? 'none' : '';
+    }
+    async function vpStart(id) {
+      vpStop();
+      try { await vpLoadApi(); } catch (err) { uiAlert(err.message); return; }
+      const holder = document.getElementById('vpPlayer');
+      holder.innerHTML = '<div id="vpFrame" class="w-full h-full"></div>';
+      vpPlayer = new YT.Player('vpFrame', {
+        videoId: id, width: '100%', height: '100%', host: 'https://www.youtube-nocookie.com',
+        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, fs: 0, iv_load_policy: 3, playsinline: 1, disablekb: 1 },
+        events: {
+          onReady: e => { e.target.playVideo(); vpDraw(); },
+          onStateChange: e => {
+            if (e.data === 0) { e.target.seekTo(0, true); e.target.pauseVideo(); }  // 끝나면 처음으로 (추천 영상 화면 막기)
+            vpDraw();
+          }
+        }
+      });
+      vpTimer = setInterval(vpDraw, 500);
+    }
+    function vpStop() {
+      clearInterval(vpTimer); vpTimer = null;
+      if (vpPlayer && vpPlayer.destroy) { try { vpPlayer.destroy(); } catch (e) {} }
+      vpPlayer = null;
+      document.getElementById('vpPlayer').innerHTML = '';
+      document.getElementById('vpTime').textContent = '0:00 / 0:00';
+      document.getElementById('vpSeek').value = 0;
+      document.getElementById('vpPlayBtn').textContent = '▶';
+      document.getElementById('vpBig').style.display = '';
+    }
+    function vpToggle() {
+      if (!vpPlayer || !vpPlayer.getPlayerState) return;
+      if (vpPlayer.getPlayerState() === 1) vpPlayer.pauseVideo(); else vpPlayer.playVideo();
+      setTimeout(vpDraw, 150);
+    }
+    function vpSeekTo(v) {
+      if (!vpPlayer || !vpPlayer.getDuration) return;
+      vpPlayer.seekTo(vpPlayer.getDuration() * v / 1000, true);
+    }
+    function vpFullscreen() {
+      const box = document.getElementById('vpBox');
+      if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+      if (box.requestFullscreen) box.requestFullscreen().catch(() => box.classList.toggle('vp-pseudo-full'));
+      else box.classList.toggle('vp-pseudo-full');   // 아이폰처럼 전체화면을 지원하지 않는 경우
     }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeVideo(); });
 
@@ -2309,7 +2389,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-01-o';
+    const SITE_VERSION = '2026-12-01-p';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
