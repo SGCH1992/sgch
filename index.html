@@ -563,9 +563,9 @@
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-navyMain">교회 활동 사진</h2>
-          <p class="text-xs sm:text-sm text-navyMain/65 mt-1">성도님들이 함께 남기는 서광교회의 소중한 순간들입니다.</p>
+          <p class="text-xs sm:text-sm text-navyMain/65 mt-1">서광교회의 소중한 순간들을 함께 나눕니다.</p>
         </div>
-        <button onclick="openPhotoUpload()" class="self-start sm:self-auto inline-flex items-center gap-2 bg-navyMain hover:bg-navyHover text-white text-sm font-bold px-5 py-3 rounded-full transition shadow-sm">
+        <button id="photoUploadBtn" onclick="openPhotoUpload()" style="display:none" class="self-start sm:self-auto inline-flex items-center gap-2 bg-navyMain hover:bg-navyHover text-white text-sm font-bold px-5 py-3 rounded-full transition shadow-sm">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
           사진 올리기
         </button>
@@ -1845,7 +1845,7 @@
       const grid = document.getElementById('photoGrid');
       const more = document.getElementById('photoMoreBtn');
       if (!photoCache.length) {
-        grid.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center"><p class="text-3xl mb-2" aria-hidden="true">📷</p><p class="font-bold text-navyMain">아직 올라온 사진이 없습니다</p><p class="text-xs text-navyMain/60 mt-1">첫 번째 활동 사진을 올려주세요.</p></div>';
+        grid.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center"><p class="text-3xl mb-2" aria-hidden="true">📷</p><p class="font-bold text-navyMain">아직 올라온 사진이 없습니다</p><p class="text-xs text-navyMain/60 mt-1">곧 교회 활동 사진이 올라옵니다.</p></div>';
         more.style.display = 'none';
         return;
       }
@@ -1886,8 +1886,7 @@
       document.getElementById('pvTitle').textContent = ph.title;
       document.getElementById('pvDesc').textContent = ph.desc || '';
       document.getElementById('pvMeta').textContent = `${ph.date} · ${ph.uploader}님이 올림 · ${photoIndex + 1} / ${photoCache.length}`;
-      const mine = isAdminUser() || ph.uploaderId === auth.get('seogwang_member_id');
-      document.getElementById('pvDelete').style.display = mine ? '' : 'none';
+      document.getElementById('pvDelete').style.display = isAdminUser() ? '' : 'none';
     }
     document.addEventListener('keydown', e => {
       if (document.getElementById('photoViewer').classList.contains('hidden')) return;
@@ -1908,7 +1907,7 @@
     }
 
     function openPhotoUpload() {
-      if (!auth.get('seogwang_user')) { openLoginModal(); return; }
+      if (!isAdminUser()) { uiAlert('사진은 관리자만 올릴 수 있습니다.'); return; }
       if (!useServer()) { uiAlert('회원 서버가 연결되어야 사진을 올릴 수 있습니다.'); return; }
       const d = document.getElementById('phDate');
       if (!d.value) d.value = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
@@ -2116,6 +2115,8 @@
       document.querySelectorAll('[data-members-only]').forEach(el => { el.style.display = show; });
       if (typeof refreshHeroForLogin === 'function') refreshHeroForLogin();
       if (user && typeof loadPhotos === 'function') loadPhotos();
+      const upBtn = document.getElementById('photoUploadBtn');
+      if (upBtn) upBtn.style.display = auth.get('seogwang_role') === 'admin' ? '' : 'none';
       const link = document.getElementById('studyLink');
       if (!link) return;
       if (user) {
@@ -2389,7 +2390,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-01-c';
+    const SITE_VERSION = '2026-12-01-d';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
