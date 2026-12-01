@@ -1312,8 +1312,12 @@
     // 유튜브 주소에서 영상 번호(ID) 꺼내기: youtu.be / watch?v= / shorts / live / embed 모두 지원
     function getYouTubeId(url) {
       if (!url) return null;
-      const m = String(url).match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/|v\/))([A-Za-z0-9_-]{11})/);
-      return m ? m[1] : null;
+      const u = String(url).trim();
+      const m = u.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/|v\/|video\/))([A-Za-z0-9_-]{11})/);
+      if (m) return m[1];
+      // 유튜브 스튜디오 주소 (studio.youtube.com/video/영상번호/edit)
+      const st = u.match(/studio\.youtube\.com\/video\/([A-Za-z0-9_-]{11})/);
+      return st ? st[1] : null;
     }
 
     // 설교 영상은 로그인한 분만
@@ -1389,7 +1393,7 @@
             </button>` : ytId ? `<button onclick="openVideo(${idx})" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-[#FF0000] hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
               <span>▶ 설교 영상 바로 보기</span>
             </button>` : `<a href="${escapeHtml(item.bandUrl || BAND_HOME_URL)}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-bandGreen hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
-              <span>네이버 밴드에서 말씀 보기 ↗</span>
+              <span>${/band\.us/.test(item.bandUrl || BAND_HOME_URL) ? '네이버 밴드에서 말씀 보기 ↗' : '설교 영상 보기 ↗'}</span>
             </a>`}
           </div>
         </article>
