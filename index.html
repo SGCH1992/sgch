@@ -188,7 +188,7 @@
 
         <div class="flex items-center gap-2 xl:gap-2.5 lg:shrink-0 lg:whitespace-nowrap">
           <a id="onlineWorshipBtn" href="#sermon" class="hidden sm:inline-block lg:hidden whitespace-nowrap bg-sageBtn hover:bg-sageBtnHover text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-full transition shadow-sm">
-            온라인 예배(밴드)
+            설교 보러 가기
           </a>
 
           <!-- 로그인 / 관리자 버튼 -->
@@ -221,7 +221,7 @@
       <a href="#vision" data-members-only style="display:none" class="mobile-link block py-1.5">2027 표어 · 비전</a>
       <a href="#worship" class="mobile-link block py-1.5">예배안내</a>
       <a href="#schedule" data-members-only style="display:none" class="mobile-link block py-1.5">2027 목회일정</a>
-      <a href="#sermon" class="mobile-link block py-1.5">설교말씀(밴드)</a>
+      <a href="#sermon" class="mobile-link block py-1.5">설교말씀</a>
       <a id="mobileNavStudy" href="#study" data-members-only style="display:none" class="mobile-link block py-1.5">교재내용</a>
       <a href="#photos" data-members-only style="display:none" class="mobile-link block py-1.5">교회 활동 사진</a>
       <a href="#location" class="mobile-link block py-1.5">오시는길</a>
@@ -237,7 +237,7 @@
       </div>
       <div class="flex items-center gap-3">
         <button onclick="openSermonModal()" class="bg-sageBtn hover:bg-sageBtnHover text-white text-xs font-semibold px-3 py-1 rounded-full transition">
-          + 새 설교(밴드) 등록
+          + 새 설교 등록
         </button>
         <button onclick="openRosterModal()" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-1 rounded-full transition">
           회원 명부
@@ -498,14 +498,14 @@
       </div>
 
       <div id="location" class="lg:col-span-6 space-y-5">
-        <a id="bandTopBanner" data-sermon-gate href="https://www.band.us/band/100980347/post" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between bg-gradient-to-r from-[#E89B54] via-[#E5A96C] to-[#F3CFA4] hover:brightness-[1.03] text-white rounded-2xl p-4 sm:p-5 shadow-sm transition group">
+        <a id="bandTopBanner" href="#sermon" class="flex items-center justify-between bg-gradient-to-r from-[#E89B54] via-[#E5A96C] to-[#F3CFA4] hover:brightness-[1.03] text-white rounded-2xl p-4 sm:p-5 shadow-sm transition group">
           <div class="flex items-center gap-4">
-            <div class="w-12 h-12 rounded-xl bg-bandGreen text-white font-black text-2xl flex items-center justify-center shadow-inner shrink-0">
-              b
+            <div class="w-12 h-12 rounded-xl bg-white/25 text-white flex items-center justify-center shadow-inner shrink-0" aria-hidden="true">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
             </div>
             <div>
-              <p class="font-bold text-base sm:text-lg leading-snug text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">서광교회 네이버 밴드</p>
-              <p class="font-bold text-base sm:text-lg leading-snug text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">설교 영상 바로가기 ↗</p>
+              <p class="font-bold text-base sm:text-lg leading-snug text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">서광교회 주일 말씀</p>
+              <p class="font-bold text-base sm:text-lg leading-snug text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">설교 보러 가기 →</p>
             </div>
           </div>
           <div class="w-20 h-14 rounded-xl overflow-hidden bg-gradient-to-br from-[#F7DEC0] via-[#ECC092] to-[#D98A4E] border border-white/50 flex items-center justify-center shrink-0 shadow-inner">
@@ -565,7 +565,7 @@
             + 새 설교 추가하기
           </button>
           <a id="bandSectionLink" data-sermon-gate href="https://www.band.us/band/100980347/post" target="_blank" rel="noopener noreferrer" class="bg-bandGreen text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full hover:brightness-95 transition">
-            밴드 전체 설교 보기 ↗
+            지난 설교 더 보기 ↗
           </a>
         </div>
       </div>
@@ -1471,7 +1471,7 @@
             </button>` : ytId ? `<button onclick="openVideo(${idx})" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-[#FF0000] hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
               <span>▶ 설교 영상 바로 보기</span>
             </button>` : `<a href="${escapeHtml(item.bandUrl || BAND_HOME_URL)}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-bandGreen hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
-              <span>${/band\.us/.test(item.bandUrl || BAND_HOME_URL) ? '네이버 밴드에서 말씀 보기 ↗' : '설교 영상 보기 ↗'}</span>
+              <span>${/band\.us/.test(item.bandUrl || BAND_HOME_URL) ? '설교 보러 가기 ↗' : '설교 보러 가기 ↗'}</span>
             </a>`}
           </div>
         </article>
@@ -2309,7 +2309,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-01-n';
+    const SITE_VERSION = '2026-12-01-o';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
