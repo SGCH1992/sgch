@@ -568,7 +568,7 @@
       <div class="flex flex-wrap items-center justify-between gap-4 mb-7">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-navyMain">주일 및 특별 설교 말씀</h2>
-          <p class="text-xs sm:text-sm text-navyMain/65 mt-1">설교 영상은 로그인한 성도님만 보실 수 있습니다.</p>
+          <p class="text-xs sm:text-sm text-navyMain/65 mt-1">누구나 서광교회 설교 말씀을 보실 수 있습니다.</p>
         </div>
         <div class="flex items-center gap-2">
           <button id="addSermonInlineBtn" onclick="openSermonModal()" class="hidden bg-navyMain text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full hover:bg-navyHover transition">
@@ -1438,11 +1438,6 @@
 
     function setupYouTubeLatest() {
       if (!/^UC[A-Za-z0-9_-]{22}$/.test(YT_CHANNEL_ID)) return;
-      if (!auth.get('seogwang_user')) {
-        document.getElementById('ytLatestBox').style.display = 'none';
-        document.getElementById('ytLatestFrame').src = 'about:blank';
-        return;
-      }
       const uploads = 'UU' + YT_CHANNEL_ID.slice(2);
       document.getElementById('ytLatestFrame').src = `https://www.youtube-nocookie.com/embed/videoseries?list=${uploads}&rel=0`;
       document.getElementById('ytLatestBox').style.display = '';
@@ -1469,11 +1464,10 @@
 
     document.addEventListener('click', e => {
       const a = e.target.closest('[data-sermon-gate]');
-      if (a && !auth.get('seogwang_user')) { e.preventDefault(); askLoginForSermon(); }
+      // 설교는 누구나 볼 수 있으므로 막지 않음
     }, true);
 
     function openVideo(idx) {
-      if (!auth.get('seogwang_user')) { askLoginForSermon(); return; }
       const item = sermonList[idx];
       const id = item && getYouTubeId(item.bandUrl);
       if (!id) return;
@@ -1567,7 +1561,7 @@
 
     function renderSermons() {
       const isAdmin = auth.get('seogwang_role') === 'admin';
-      const loggedIn = !!auth.get('seogwang_user');
+      const loggedIn = true;   // 설교 영상은 누구나 볼 수 있음
       const grid = document.getElementById('sermonGrid');
       if (useServer() && !sermonsFromServer && !sermonsLoadFailed) {
         grid.innerHTML = '<p class="col-span-full text-sm text-navyMain/50 p-6 text-center">설교 목록을 불러오는 중…</p>';
@@ -2491,7 +2485,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-02-b';
+    const SITE_VERSION = '2026-12-02-c';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
