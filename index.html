@@ -201,6 +201,14 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
+    /* 메뉴를 누르면 그 부분만 따로 보여주기 */
+    .fm-hide { display: none !important; }
+    .fm-full { grid-column: 1 / -1 !important; }
+    .fm-show { animation: fmIn .45s ease both; }
+    @keyframes fmIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    nav a.fm-active, #mobileMenu a.fm-active { color: #2E6FB0 !important; font-weight: 700; }
+    nav a.fm-active { box-shadow: inset 0 -2px 0 #D9A43A; }
   </style>
 </head>
 <body class="antialiased">
@@ -225,13 +233,14 @@
               </div>
             </div>
           </div>
-          <a href="#vision" class="hover:text-navyMain transition whitespace-nowrap">2027 표어</a>
           <a href="#worship" class="hover:text-navyMain transition whitespace-nowrap">예배안내</a>
-          <a href="#schedule" data-members-only style="display:none" class="hover:text-navyMain transition whitespace-nowrap">목회일정</a>
+          <a href="#location" class="hover:text-navyMain transition whitespace-nowrap">오시는길</a>
+          <a href="#vision" class="hover:text-navyMain transition whitespace-nowrap">2027 표어</a>
           <a href="#sermon" class="hover:text-navyMain transition whitespace-nowrap">설교말씀</a>
+          <a href="#news" data-members-only style="display:none" class="hover:text-navyMain transition whitespace-nowrap">교회소식</a>
           <a id="navStudy" href="#study" data-members-only style="display:none" class="hover:text-navyMain transition whitespace-nowrap">교재내용</a>
           <a href="#photos" data-members-only style="display:none" class="hover:text-navyMain transition whitespace-nowrap">활동사진</a>
-          <a href="#location" class="hover:text-navyMain transition whitespace-nowrap">오시는길</a>
+          <a href="#schedule" data-members-only style="display:none" class="hover:text-navyMain transition whitespace-nowrap">목회일정</a>
         </nav>
 
         <div class="flex items-center gap-2 xl:gap-2.5 lg:shrink-0 lg:whitespace-nowrap">
@@ -273,14 +282,14 @@
           <a href="#about" onclick="event.preventDefault(); openHistory();" class="block py-1.5">교회 연혁</a>
         </div>
       </div>
-      <a href="#vision" class="mobile-link block py-1.5">2027 표어 · 비전</a>
       <a href="#worship" class="mobile-link block py-1.5">예배안내</a>
-      <a href="#schedule" data-members-only style="display:none" class="mobile-link block py-1.5">2027 목회일정</a>
-      <a href="#sermon" class="mobile-link block py-1.5">설교말씀</a>
-      <a href="#news" data-members-only style="display:none" class="mobile-link block py-1.5">이번 주 교회소식</a>
-      <a id="mobileNavStudy" href="#study" data-members-only style="display:none" class="mobile-link block py-1.5">교재내용</a>
-      <a href="#photos" data-members-only style="display:none" class="mobile-link block py-1.5">교회 활동 사진</a>
       <a href="#location" class="mobile-link block py-1.5">오시는길</a>
+      <a href="#vision" class="mobile-link block py-1.5">2027 표어</a>
+      <a href="#sermon" class="mobile-link block py-1.5">설교말씀</a>
+      <a href="#news" data-members-only style="display:none" class="mobile-link block py-1.5">교회소식</a>
+      <a id="mobileNavStudy" href="#study" data-members-only style="display:none" class="mobile-link block py-1.5">교재내용</a>
+      <a href="#photos" data-members-only style="display:none" class="mobile-link block py-1.5">활동사진</a>
+      <a href="#schedule" data-members-only style="display:none" class="mobile-link block py-1.5">목회일정</a>
     </div>
   </header>
 
@@ -491,14 +500,22 @@
     </div>
   </div>
 
+  <!-- 메뉴로 한 부분만 볼 때 나오는 안내 줄 -->
+  <div id="focusBar" class="hidden px-5 md:px-8 pt-6">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+      <a href="#top" class="inline-flex items-center gap-1.5 bg-white border border-navyMain/15 hover:bg-navyMain hover:text-white text-navyMain text-sm font-semibold px-4 py-2 rounded-full shadow-sm transition">← 처음 화면으로</a>
+      <span id="focusBarTitle" class="text-sm text-navyMain/60 font-medium"></span>
+    </div>
+  </div>
+
   <!-- ==================== 4. 하단 핵심 2단 영역 (좌: 예배 시간 / 우: 오시는 길) ==================== -->
   <section id="worship" class="pt-12 md:pt-16 pb-16 px-5 md:px-8">
     <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
 
-      <div class="lg:col-span-6 flex flex-col gap-4">
+      <div id="worshipTimes" class="lg:col-span-6 flex flex-col gap-4">
         <h2 class="sec-title"><span class="sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v5l3 2"/></svg></span><span class="sec-text">예배 시간 안내</span></h2>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 lg:flex-1 lg:auto-rows-fr">
+        <div class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-2 gap-3 lg:flex-1 lg:auto-rows-fr">
           <div class="worship-card bg-cardBeige rounded-2xl p-4 lg:p-5 text-center border border-navyMain/5 shadow-sm flex flex-col items-center justify-center">
             <h3 class="font-bold text-navyMain text-sm sm:text-[15px] lg:text-lg">주일 낮 예배</h3>
             <p class="text-xs sm:text-sm lg:text-base text-navyMain/80 mt-2 font-medium leading-relaxed break-keep">
@@ -516,6 +533,13 @@
           </div>
 
           <div class="worship-card bg-cardBeige rounded-2xl p-4 lg:p-5 text-center border border-navyMain/5 shadow-sm flex flex-col items-center justify-center">
+            <h3 class="font-bold text-navyMain text-sm sm:text-[15px] lg:text-lg">학생부 예배</h3>
+            <p class="text-xs sm:text-sm lg:text-base text-navyMain/80 mt-2 font-medium leading-relaxed break-keep">
+              주일 오전 10:00
+            </p>
+          </div>
+
+          <div class="worship-card bg-cardBeige rounded-2xl p-4 lg:p-5 text-center border border-navyMain/5 shadow-sm flex flex-col items-center justify-center">
             <h3 class="font-bold text-navyMain text-sm sm:text-[15px] lg:text-lg">수요예배</h3>
             <p class="text-xs sm:text-sm lg:text-base text-navyMain/80 mt-2 font-medium leading-relaxed break-keep">
               수요일 오후 7:30<br />
@@ -523,7 +547,7 @@
             </p>
           </div>
 
-          <div class="worship-card bg-cardBeige rounded-2xl p-4 lg:p-5 text-center border border-navyMain/5 shadow-sm flex flex-col items-center justify-center">
+          <div class="worship-card col-span-2 sm:col-span-1 lg:col-span-2 bg-cardBeige rounded-2xl p-4 lg:p-5 text-center border border-navyMain/5 shadow-sm flex flex-col items-center justify-center">
             <h3 class="font-bold text-navyMain text-sm sm:text-[15px] lg:text-lg">월삭새벽예배</h3>
             <p class="text-xs sm:text-sm lg:text-base text-navyMain/80 mt-2 font-medium leading-relaxed break-keep">
               매월 첫 주일 오전 5:30<br />
@@ -2467,6 +2491,7 @@
       // 로그인한 분만 보이는 영역 (교재 · 2027 표어/목회목표 · 목회일정)
       const show = user ? '' : 'none';
       document.querySelectorAll('[data-members-only]').forEach(el => { el.style.display = show; });
+      if (typeof applyFocus === 'function') applyFocus();
       if (typeof refreshHeroForLogin === 'function') refreshHeroForLogin();
       if (user && typeof loadPhotos === 'function') loadPhotos();
       if (user && typeof loadNews === 'function') loadNews();
@@ -2583,6 +2608,57 @@
       link.addEventListener('click', () => document.getElementById('mobileMenu').classList.add('hidden'));
     });
 
+
+    /* ==================== 메뉴를 누르면 그 부분만 따로 보여주기 ==================== */
+    var FOCUS_TARGETS = {
+      worship:  { box: 'worship', part: 'worshipTimes', title: '예배안내' },
+      location: { box: 'worship', part: 'location',     title: '오시는길' },
+      vision:   { box: 'worship', part: 'vision',       title: '2027 표어' },
+      sermon:   { box: 'sermon',   title: '설교말씀' },
+      news:     { box: 'news',     title: '교회소식' },
+      study:    { box: 'study',    title: '교재내용' },
+      photos:   { box: 'photos',   title: '활동사진' },
+      schedule: { box: 'schedule', title: '목회일정' }
+    };
+    var FOCUS_BOXES = ['top', 'worship', 'sermon', 'news', 'study', 'photos', 'schedule'];
+    var currentFocus = null;
+
+    function applyFocus() {
+      if (typeof FOCUS_TARGETS === "undefined" || !FOCUS_TARGETS) return;
+      let key = decodeURIComponent(location.hash.replace('#', ''));
+      let t = FOCUS_TARGETS[key];
+      // 로그인해야 보이는 곳인데 로그인이 안 되어 있으면 처음 화면으로
+      if (t) {
+        const boxEl = document.getElementById(t.box);
+        if (!boxEl || boxEl.style.display === 'none') t = null;
+      }
+      document.querySelectorAll('.fm-hide, .fm-full, .fm-show').forEach(el => el.classList.remove('fm-hide', 'fm-full', 'fm-show'));
+      document.querySelectorAll('a.fm-active').forEach(a => a.classList.remove('fm-active'));
+      const bar = document.getElementById('focusBar');
+      if (!t) {
+        bar.classList.add('hidden');
+        if (currentFocus) window.scrollTo(0, 0);
+        currentFocus = null;
+        return;
+      }
+      FOCUS_BOXES.forEach(id => { if (id !== t.box) { const el = document.getElementById(id); if (el) el.classList.add('fm-hide'); } });
+      const box = document.getElementById(t.box);
+      if (t.part) {
+        const part = document.getElementById(t.part);
+        Array.from(part.parentElement.children).forEach(ch => { if (ch !== part && ch.nodeType === 1) ch.classList.add('fm-hide'); });
+        part.classList.add('fm-full', 'fm-show');
+      } else {
+        box.classList.add('fm-show');
+      }
+      document.querySelectorAll('nav a[href="#' + key + '"], #mobileMenu a[href="#' + key + '"]').forEach(a => a.classList.add('fm-active'));
+      document.getElementById('focusBarTitle').textContent = t.title;
+      bar.classList.remove('hidden');
+      currentFocus = key;
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', applyFocus);
+    document.addEventListener('DOMContentLoaded', applyFocus);
+    applyFocus();
     // 담임목사 인사말 전문 보기 창
     /* ==================== 섬기시는 분 · 교회 연혁 ==================== */
     // 연혁은 아래 목록에 [연도, 내용] 형태로 한 줄씩 넣으면 됩니다. (오래된 것부터)
@@ -2657,7 +2733,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-03-f';
+    const SITE_VERSION = '2026-12-03-j';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
