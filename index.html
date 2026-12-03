@@ -739,6 +739,7 @@
           사진 올리기
         </button>
       </div>
+      <div id="photoTabs" class="flex flex-wrap gap-2 mb-5" role="tablist"></div>
       <div id="photoGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
       <div class="text-center mt-6">
         <button id="photoMoreBtn" onclick="showMorePhotos()" style="display:none" class="bg-white hover:bg-cardBeige text-navyMain border border-navyMain/20 text-sm font-semibold px-6 py-2.5 rounded-full transition">사진 더 보기</button>
@@ -1026,11 +1027,15 @@
     <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-navyMain/10 relative max-h-[92vh] overflow-y-auto">
       <button onclick="closePhotoUpload()" class="absolute top-5 right-5 w-8 h-8 rounded-full hover:bg-cardBeige flex items-center justify-center text-navyMain/60" aria-label="닫기">✕</button>
       <h3 class="text-lg font-bold text-navyMain mb-1">교회 활동 사진 올리기</h3>
-      <p class="text-xs text-navyMain/65 mb-5">한 번에 10장까지 올릴 수 있습니다. 사진은 자동으로 알맞은 크기로 줄여서 올라갑니다.</p>
+      <p class="text-xs text-navyMain/65 mb-5">여러 장을 한꺼번에(최대 30장) 골라 올릴 수 있습니다. 사진은 자동으로 알맞은 크기로 줄여서 올라갑니다.</p>
       <form onsubmit="handlePhotoUpload(event)" class="space-y-3.5">
         <div>
+          <label class="block text-xs font-semibold text-navyMain mb-1.5">어느 사진첩에 올릴까요?</label>
+          <div id="phCatBox" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <div>
           <label class="block text-xs font-semibold text-navyMain mb-1">활동 이름</label>
-          <input id="phTitle" type="text" required maxlength="60" placeholder="예) 여신도회 바자회, 성탄 축하 예배" class="w-full px-3.5 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
+          <input id="phTitle" type="text" required maxlength="60" placeholder="예) 바자회, 성탄 축하 예배, 여름성경학교" class="w-full px-3.5 py-2.5 rounded-xl border border-navyMain/20 text-sm focus:outline-none focus:border-navyMain" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-navyMain mb-1">활동 날짜</label>
@@ -1044,11 +1049,12 @@
           <label class="block text-xs font-semibold text-navyMain mb-1">사진 고르기</label>
           <label for="phFiles" class="flex flex-col items-center justify-center gap-1.5 w-full border-2 border-dashed border-navyMain/25 hover:border-navyMain/50 rounded-2xl py-6 cursor-pointer bg-creamBg transition">
             <span class="text-2xl" aria-hidden="true">📷</span>
-            <span class="text-sm font-bold text-navyMain">여기를 눌러 사진 고르기</span>
-            <span class="text-[11px] text-navyMain/55">휴대폰에서는 사진첩이나 카메라로 바로 찍을 수 있어요</span>
+            <span class="text-sm font-bold text-navyMain">여기를 눌러 사진 고르기 (여러 장 가능)</span>
+            <span class="text-[11px] text-navyMain/55 text-center px-3">사진첩에서 여러 장을 눌러 한꺼번에 고르세요</span>
           </label>
           <input id="phFiles" type="file" accept="image/*" multiple class="hidden" onchange="previewPhotos(this)" />
-          <div id="phPreview" class="grid grid-cols-4 gap-2 mt-3"></div>
+          <p id="phCount" class="hidden text-xs font-bold text-navyMain mt-2"></p>
+          <div id="phPreview" class="grid grid-cols-5 gap-1.5 mt-2"></div>
         </div>
         <p id="phProgress" class="hidden text-xs font-semibold text-navyMain bg-cardBeige rounded-xl px-3 py-2"></p>
         <button id="phSubmit" type="submit" class="w-full bg-navyMain hover:bg-navyHover text-white font-bold text-sm py-3 rounded-xl transition">사진 올리기</button>
@@ -2200,6 +2206,39 @@
     let photoCache = [];
     let photoShown = 12;
     let photoIndex = 0;
+    // 사진첩 나누기 (올린번호 앞에 사진첩 이름표를 붙여 저장)
+    const PHOTO_CATS = [
+      { key: 'school', name: '교회학교', color: '#2B85BD' },
+      { key: 'w1',     name: '1여신도회', color: '#B5527A' },
+      { key: 'w2',     name: '2여신도회', color: '#6A4C8C' },
+      { key: 'church', name: '서광교회 활동사진', color: '#3F7D5C' }
+    ];
+    const PHOTO_MAX = 30;
+    let photoCat = 'all';
+    let phUploadCat = 'church';
+    const photoCatOf = ph => { const k = String(ph.uid || '').split('|')[0]; return PHOTO_CATS.some(c => c.key === k) ? k : 'church'; };
+    const photoCatInfo = k => PHOTO_CATS.find(c => c.key === k) || PHOTO_CATS[3];
+    const photoList = () => photoCat === 'all' ? photoCache : photoCache.filter(ph => photoCatOf(ph) === photoCat);
+
+    function drawPhotoTabs() {
+      const box = document.getElementById('photoTabs');
+      if (!box) return;
+      const tabs = [{ key: 'all', name: '전체' }, ...PHOTO_CATS];
+      box.innerHTML = tabs.map(t => {
+        const n = t.key === 'all' ? photoCache.length : photoCache.filter(ph => photoCatOf(ph) === t.key).length;
+        const on = t.key === photoCat;
+        return `<button type="button" role="tab" aria-selected="${on}" onclick="setPhotoCat('${t.key}')" class="px-4 py-2 rounded-full text-sm font-bold border transition ${on ? 'bg-navyMain text-white border-navyMain shadow-sm' : 'bg-white text-navyMain border-navyMain/15 hover:bg-cardBeige'}">${t.name} <span class="${on ? 'text-white/70' : 'text-navyMain/45'} font-medium">${n}</span></button>`;
+      }).join('');
+    }
+    function setPhotoCat(k) { photoCat = k; photoShown = 12; drawPhotos(); }
+
+    function drawPhCatBox() {
+      const box = document.getElementById('phCatBox');
+      box.innerHTML = PHOTO_CATS.map(c => {
+        const on = c.key === phUploadCat;
+        return `<button type="button" onclick="phUploadCat='${c.key}'; drawPhCatBox();" class="px-3 py-2.5 rounded-xl text-sm font-bold border-2 transition ${on ? 'text-white' : 'bg-white text-navyMain border-navyMain/15 hover:bg-cardBeige'}" style="${on ? `background:${c.color};border-color:${c.color}` : ''}">${on ? '✓ ' : ''}${c.name}</button>`;
+      }).join('');
+    }
     const driveImg = (id, size) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${size}`;
 
     async function loadPhotos() {
@@ -2222,22 +2261,29 @@
     function drawPhotos() {
       const grid = document.getElementById('photoGrid');
       const more = document.getElementById('photoMoreBtn');
-      if (!photoCache.length) {
-        grid.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center"><p class="text-3xl mb-2" aria-hidden="true">📷</p><p class="font-bold text-navyMain">아직 올라온 사진이 없습니다</p><p class="text-xs text-navyMain/60 mt-1">곧 교회 활동 사진이 올라옵니다.</p></div>';
+      drawPhotoTabs();
+      const list = photoList();
+      if (!list.length) {
+        const empty = photoCat === 'all' ? '아직 올라온 사진이 없습니다' : `${photoCatInfo(photoCat).name} 사진이 아직 없습니다`;
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-8 text-center"><p class="text-3xl mb-2" aria-hidden="true">📷</p><p class="font-bold text-navyMain">${empty}</p><p class="text-xs text-navyMain/60 mt-1">곧 교회 활동 사진이 올라옵니다.</p></div>`;
         more.style.display = 'none';
         return;
       }
-      grid.innerHTML = photoCache.slice(0, photoShown).map((ph, i) => `
+      grid.innerHTML = list.slice(0, photoShown).map((ph, i) => {
+        const c = photoCatInfo(photoCatOf(ph));
+        return `
         <button type="button" onclick="openPhotoViewer(${i})" class="group text-left bg-white rounded-2xl overflow-hidden border border-navyMain/10 shadow-sm hover:shadow-md transition">
-          <div class="aspect-square bg-cardBeige overflow-hidden">
+          <div class="relative aspect-square bg-cardBeige overflow-hidden">
             <img src="${driveImg(ph.fileId, 600)}" alt="${escapeHtml(ph.title)}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+            ${photoCat === 'all' ? `<span class="absolute top-2 left-2 text-[11px] font-bold text-white px-2 py-0.5 rounded-full shadow" style="background:${c.color}">${c.name}</span>` : ''}
           </div>
           <div class="px-3 py-2.5">
             <p class="text-sm font-bold text-navyMain truncate">${escapeHtml(ph.title)}</p>
             <p class="text-[11px] text-navyMain/55 mt-0.5">${escapeHtml(ph.date)} · ${escapeHtml(ph.uploader)}</p>
           </div>
-        </button>`).join('');
-      more.style.display = photoCache.length > photoShown ? '' : 'none';
+        </button>`;
+      }).join('');
+      more.style.display = list.length > photoShown ? '' : 'none';
     }
     function showMorePhotos() { photoShown += 12; drawPhotos(); }
 
@@ -2250,12 +2296,14 @@
       document.getElementById('photoViewer').classList.add('hidden');
     }
     function photoStep(d) {
-      if (!photoCache.length) return;
-      photoIndex = (photoIndex + d + photoCache.length) % photoCache.length;
+      const list = photoList();
+      if (!list.length) return;
+      photoIndex = (photoIndex + d + list.length) % list.length;
       drawPhotoViewer();
     }
     function drawPhotoViewer() {
-      const ph = photoCache[photoIndex];
+      const list = photoList();
+      const ph = list[photoIndex];
       if (!ph) return;
       const img = document.getElementById('pvImg');
       img.src = driveImg(ph.fileId, 1600);
@@ -2263,7 +2311,7 @@
       img.referrerPolicy = 'no-referrer';
       document.getElementById('pvTitle').textContent = ph.title;
       document.getElementById('pvDesc').textContent = ph.desc || '';
-      document.getElementById('pvMeta').textContent = `${ph.date} · ${ph.uploader}님이 올림 · ${photoIndex + 1} / ${photoCache.length}`;
+      document.getElementById('pvMeta').textContent = `${photoCatInfo(photoCatOf(ph)).name} · ${ph.date} · ${ph.uploader}님이 올림 · ${photoIndex + 1} / ${list.length}`;
       document.getElementById('pvDelete').style.display = isAdminUser() ? '' : 'none';
     }
     document.addEventListener('keydown', e => {
@@ -2274,11 +2322,11 @@
     });
 
     async function deleteCurrentPhoto() {
-      const ph = photoCache[photoIndex];
+      const ph = photoList()[photoIndex];
       if (!ph || !(await uiConfirm(`"${ph.title}" 사진을 지우시겠습니까?\n지운 사진은 되돌릴 수 없습니다.`))) return;
       try { await callServer('deletePhoto', { ...myCreds(), fileId: ph.fileId }); }
       catch (err) { uiAlert(err.message); return; }
-      photoCache.splice(photoIndex, 1);
+      photoCache = photoCache.filter(x => x.fileId !== ph.fileId);
       closePhotoViewer();
       drawPhotos();
       showToast('사진을 지웠습니다.');
@@ -2289,6 +2337,8 @@
       if (!useServer()) { uiAlert('회원 서버가 연결되어야 사진을 올릴 수 있습니다.'); return; }
       const d = document.getElementById('phDate');
       if (!d.value) d.value = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      if (photoCat !== 'all') phUploadCat = photoCat;
+      drawPhCatBox();
       document.getElementById('photoUploadModal').classList.remove('hidden');
     }
     function closePhotoUpload() {
@@ -2298,10 +2348,14 @@
     function previewPhotos(input) {
       const files = Array.from(input.files || []);
       const box = document.getElementById('phPreview');
-      if (files.length > 10) {
-        uiAlert('한 번에 10장까지 올릴 수 있습니다. 앞의 10장만 올라갑니다.');
+      const cnt = document.getElementById('phCount');
+      if (files.length > PHOTO_MAX) {
+        uiAlert(`한 번에 ${PHOTO_MAX}장까지 올릴 수 있습니다. 앞의 ${PHOTO_MAX}장만 올라갑니다.`);
       }
-      box.innerHTML = files.slice(0, 10).map(f => `<div class="aspect-square rounded-lg overflow-hidden bg-cardBeige"><img src="${URL.createObjectURL(f)}" alt="" class="w-full h-full object-cover" /></div>`).join('');
+      const use = files.slice(0, PHOTO_MAX);
+      cnt.textContent = use.length ? `사진 ${use.length}장을 골랐습니다.` : '';
+      cnt.classList.toggle('hidden', !use.length);
+      box.innerHTML = use.map(f => `<div class="aspect-square rounded-lg overflow-hidden bg-cardBeige"><img src="${URL.createObjectURL(f)}" alt="" class="w-full h-full object-cover" /></div>`).join('');
     }
 
     // 사진을 알맞은 크기(긴 쪽 1600px)의 JPEG로 줄이기
@@ -2327,7 +2381,7 @@
 
     async function handlePhotoUpload(e) {
       e.preventDefault();
-      const files = Array.from(document.getElementById('phFiles').files || []).slice(0, 10);
+      const files = Array.from(document.getElementById('phFiles').files || []).slice(0, PHOTO_MAX);
       if (!files.length) { uiAlert('올릴 사진을 골라 주세요.'); return; }
       const title = document.getElementById('phTitle').value.trim();
       const date = document.getElementById('phDate').value;
@@ -2343,7 +2397,7 @@
         prog.textContent = `${files.length}장 중 ${i + 1}번째 사진을 올리는 중입니다… 화면을 닫지 말아 주세요.`;
         try {
           const data = await shrinkImage(files[i]);
-          const uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          const uid = phUploadCat + '|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
           await postServer('uploadPhoto', { ...myCreds(), uid, title, date, desc, mime: 'image/jpeg', data });
           uids.push(uid);
         } catch (err) {
@@ -2370,6 +2424,8 @@
       if (found === files.length) {
         e.target.reset();
         document.getElementById('phPreview').innerHTML = '';
+        document.getElementById('phCount').classList.add('hidden');
+        photoCat = phUploadCat; photoShown = 12; drawPhotos();
         closePhotoUpload();
         showToast(`사진 ${found}장을 올렸습니다.`);
       } else if (found > 0) {
@@ -2733,7 +2789,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-03-j';
+    const SITE_VERSION = '2026-12-03-k';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
