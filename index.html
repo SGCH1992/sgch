@@ -664,8 +664,7 @@
         </div>
       </div>
 
-      <div id="sermonTabs" class="flex flex-wrap gap-2 mb-5" role="tablist"></div>
-      <div id="sermonGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      <div id="sermonGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
     </div>
   </section>
 
@@ -1086,6 +1085,15 @@
   </div>
 
   <!-- ==================== 설교 영상 재생 창 (유튜브로 넘어가지 않는 전용 화면) ==================== -->
+  <!-- 예배별 지난 설교 목록 창 -->
+  <div id="sermonListModal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target === this) closeSermonList()">
+    <div class="bg-[#FAF7F2] rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 relative shadow-2xl border border-navyMain/10">
+      <button onclick="closeSermonList()" class="absolute top-4 right-4 w-9 h-9 rounded-full hover:bg-cardBeige flex items-center justify-center text-navyMain/60 text-lg" aria-label="닫기">✕</button>
+      <h3 id="sermonListTitle" class="text-xl sm:text-2xl font-bold text-navyMain mb-5 pr-10"></h3>
+      <div id="sermonListGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+  </div>
+
   <div id="videoModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-4" onclick="if (event.target === this) closeVideo()">
     <div id="vpBox" class="w-full max-w-4xl">
       <div class="flex items-center justify-between mb-2.5 gap-3">
@@ -1718,7 +1726,6 @@
       { key: 'wed', name: '수요예배' },
       { key: 'new', name: '월삭예배' }
     ];
-    let sermonCat = null;          // 처음에는 가장 최근 설교의 예배로
     let sermonUploadCat = 'sun';
     const sermonUrlOnly = url => String(url || '').split('#sg=')[0];
     function sermonCatOf(item) {
@@ -1737,16 +1744,6 @@
       }
       return 'sun';
     }
-    function setSermonCat(k) { sermonCat = k; renderSermons(); }
-    function drawSermonTabs() {
-      const box = document.getElementById('sermonTabs');
-      if (!box) return;
-      box.innerHTML = SERMON_CATS.map(c => {
-        const n = sermonList.filter(it => sermonCatOf(it) === c.key).length;
-        const on = c.key === sermonCat;
-        return `<button type="button" role="tab" aria-selected="${on}" onclick="setSermonCat('${c.key}')" class="px-4 py-2 rounded-full text-sm font-bold border transition ${on ? 'bg-navyMain text-white border-navyMain shadow-sm' : 'bg-white text-navyMain border-navyMain/15 hover:bg-cardBeige'}">${c.name} <span class="${on ? 'text-white/70' : 'text-navyMain/45'} font-medium">${n}</span></button>`;
-      }).join('');
-    }
     function drawSermonCatBox() {
       const box = document.getElementById('sermonCatBox');
       if (!box) return;
@@ -1764,48 +1761,80 @@
         grid.innerHTML = '<p class="col-span-full text-sm text-navyMain/50 p-6 text-center">설교 목록을 불러오는 중…</p>';
         return;
       }
-      if (!sermonCat) sermonCat = sermonList.length ? sermonCatOf(sermonList[0]) : 'sun';
-      drawSermonTabs();
-      const shown = sermonList.map((item, idx) => ({ item, idx })).filter(x => sermonCatOf(x.item) === sermonCat);
-      if (!shown.length) {
-        const nm = (SERMON_CATS.find(c => c.key === sermonCat) || {}).name || '';
-        grid.innerHTML = `<p class="col-span-full text-sm text-navyMain/60 bg-white rounded-2xl p-8 text-center">${sermonList.length ? `${nm} 설교가 아직 없습니다.` : '아직 등록된 설교가 없습니다.'}</p>`;
-        return;
-      }
-      grid.innerHTML = shown.map(({ item, idx }) => {
+      grid.innerHTML = SERMON_CATS.map(c => {
+        const items = sermonList.map((item, idx) => ({ item, idx })).filter(x => sermonCatOf(x.item) === c.key);
+        const top = items[0];
+        const head = `
+          <div class="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 bg-navyMain text-white">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <svg class="w-7 h-7 shrink-0 text-[#E9C46A]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 015.5 4h4.2l2 2.2h6.8A2.5 2.5 0 0121 8.7v8.8A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5v-11z"/></svg>
+              <h3 class="text-xl sm:text-2xl font-bold truncate">${c.name}</h3>
+            </div>
+            <span class="shrink-0 text-xs sm:text-sm font-semibold bg-white/15 px-3 py-1 rounded-full">영상 ${items.length}개</span>
+          </div>`;
+        if (!top) {
+          return `<article class="bg-white rounded-3xl overflow-hidden border border-navyMain/10 shadow-sm flex flex-col">${head}
+            <div class="flex-1 flex flex-col items-center justify-center text-center gap-2 bg-cardBeige/60 p-10" style="aspect-ratio:16/9">
+              <span class="text-4xl" aria-hidden="true">🎬</span>
+              <p class="font-bold text-navyMain">아직 올라온 영상이 없습니다</p>
+              <p class="text-xs text-navyMain/55">${c.name} 설교가 곧 올라옵니다.</p>
+            </div></article>`;
+        }
+        const { item, idx } = top;
         const ytId = getYouTubeId(item.bandUrl);
-        return `
-        <article class="bg-white rounded-2xl overflow-hidden border border-navyMain/10 shadow-sm flex flex-col justify-between hover:shadow-md transition">
-          <div>
-            <div class="relative h-36 bg-navyMain overflow-hidden">
-              <img src="${ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : DEFAULT_SERMON_THUMB}" onerror="this.onerror=null;this.src=DEFAULT_SERMON_THUMB" alt="설교 썸네일" class="w-full h-full object-cover object-top opacity-80" />
-              ${!loggedIn
-                ? `<button onclick="askLoginForSermon()" class="absolute inset-0 z-[1] flex items-center justify-center group" aria-label="로그인 후 영상 보기"><span class="inline-flex items-center gap-1.5 bg-black/55 group-hover:bg-black/70 text-white text-xs font-bold px-3.5 py-2 rounded-full backdrop-blur-[2px]">🔒 로그인 후 시청</span></button>`
-                : (ytId ? `<button onclick="openVideo(${idx})" class="absolute inset-0 flex items-center justify-center group" aria-label="영상 재생"><span class="w-14 h-10 rounded-xl bg-[#FF0000]/90 group-hover:bg-[#FF0000] text-white flex items-center justify-center text-lg shadow-lg">▶</span></button>` : '')}
-              <div class="absolute inset-0 bg-gradient-to-t from-navyMain/90 via-navyMain/30 to-transparent p-4 flex flex-col justify-end pointer-events-none">
-                <span class="text-[11px] text-white/80 font-medium">${escapeHtml(item.date)}</span>
-                <p class="text-white font-bold text-sm line-clamp-1">${escapeHtml(item.preacher)}</p>
-              </div>
-              ${isAdmin ? `<button onclick="deleteSermon(${idx})" class="absolute top-3 right-3 z-10 bg-red-600/90 hover:bg-red-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-full">삭제</button>` : ''}
+        const play = ytId ? `openVideo(${idx})` : `window.open('${escapeHtml(sermonUrlOnly(item.bandUrl) || BAND_HOME_URL)}', '_blank', 'noopener')`;
+        return `<article class="bg-white rounded-3xl overflow-hidden border border-navyMain/10 shadow-sm hover:shadow-lg transition flex flex-col">${head}
+          <button type="button" onclick="${play}" class="relative block w-full bg-navyMain group" style="aspect-ratio:16/9" aria-label="${escapeHtml(item.title)} 영상 보기">
+            <img src="${ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : DEFAULT_SERMON_THUMB}" onerror="this.onerror=null;this.src=DEFAULT_SERMON_THUMB" alt="" class="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 transition" />
+            <span class="absolute inset-0 flex items-center justify-center"><span class="w-20 h-14 rounded-2xl bg-[#FF0000]/90 group-hover:bg-[#FF0000] group-hover:scale-110 transition text-white flex items-center justify-center text-2xl shadow-xl">▶</span></span>
+            <span class="absolute left-3 top-3 bg-black/60 text-white text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full">최신 설교</span>
+          </button>
+          <div class="p-5 sm:p-6 flex-1 flex flex-col gap-1">
+            <p class="text-xs sm:text-sm text-navyMain/55 font-medium">${escapeHtml(item.date)} · ${escapeHtml(item.preacher)}</p>
+            <h4 class="text-lg sm:text-xl font-bold text-navyMain leading-snug break-keep">${escapeHtml(item.title)}</h4>
+            <p class="text-sm text-navyMain/70">${escapeHtml(item.scripture)}</p>
+            <div class="mt-4 flex flex-wrap gap-2">
+              <button type="button" onclick="${play}" class="flex-1 min-w-[9rem] inline-flex items-center justify-center gap-2 bg-navyMain hover:bg-navyHover text-white font-bold text-sm py-3 rounded-xl transition">▶ 영상 보기</button>
+              ${items.length > 1 ? `<button type="button" onclick="openSermonList('${c.key}')" class="flex-1 min-w-[9rem] inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-navyMain hover:text-white text-navyMain font-bold text-sm py-3 rounded-xl transition">📂 지난 설교 ${items.length - 1}개</button>` : ''}
+              ${isAdmin ? `<button type="button" onclick="deleteSermon(${idx})" class="inline-flex items-center justify-center bg-red-50 hover:bg-red-600 hover:text-white text-red-600 font-bold text-xs px-4 py-3 rounded-xl transition">삭제</button>` : ''}
             </div>
-            <div class="p-5">
-              <h3 class="font-bold text-navyMain text-lg leading-snug mb-1.5">${escapeHtml(item.title)}</h3>
-              <p class="text-xs sm:text-sm text-navyMain/70">${escapeHtml(item.scripture)}</p>
-            </div>
-          </div>
-          <div class="px-5 pb-5">
-            ${!loggedIn ? `<button onclick="askLoginForSermon()" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-navyMain hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
-              <span>🔒 로그인 후 설교 영상 보기</span>
-            </button>` : ytId ? `<button onclick="openVideo(${idx})" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-[#FF0000] hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
-              <span>▶ 설교 영상 바로 보기</span>
-            </button>` : `<a href="${escapeHtml(sermonUrlOnly(item.bandUrl) || BAND_HOME_URL)}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-bandGreen hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
-              <span>${/band\.us/.test(item.bandUrl || BAND_HOME_URL) ? '설교 보러 가기 ↗' : '설교 보러 가기 ↗'}</span>
-            </a>`}
-          </div>
-        </article>
-      `;
+          </div></article>`;
       }).join('');
+      if (!document.getElementById('sermonListModal').classList.contains('hidden')) drawSermonList();
     }
+
+    // 예배별 지난 설교 목록
+    let sermonListCat = 'sun';
+    function openSermonList(k) {
+      sermonListCat = k;
+      drawSermonList();
+      document.getElementById('sermonListModal').classList.remove('hidden');
+    }
+    function closeSermonList() { document.getElementById('sermonListModal').classList.add('hidden'); }
+    function drawSermonList() {
+      const isAdmin = auth.get('seogwang_role') === 'admin';
+      const c = SERMON_CATS.find(x => x.key === sermonListCat) || SERMON_CATS[0];
+      const items = sermonList.map((item, idx) => ({ item, idx })).filter(x => sermonCatOf(x.item) === c.key);
+      document.getElementById('sermonListTitle').textContent = `📂 ${c.name} 설교 (${items.length}개)`;
+      document.getElementById('sermonListGrid').innerHTML = items.length ? items.map(({ item, idx }) => {
+        const ytId = getYouTubeId(item.bandUrl);
+        const play = ytId ? `openVideo(${idx})` : `window.open('${escapeHtml(sermonUrlOnly(item.bandUrl) || BAND_HOME_URL)}', '_blank', 'noopener')`;
+        return `<div class="bg-white rounded-2xl overflow-hidden border border-navyMain/10 shadow-sm flex flex-col">
+          <button type="button" onclick="${play}" class="relative block w-full bg-navyMain group" style="aspect-ratio:16/9">
+            <img src="${ytId ? `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg` : DEFAULT_SERMON_THUMB}" onerror="this.onerror=null;this.src=DEFAULT_SERMON_THUMB" alt="" class="absolute inset-0 w-full h-full object-cover" />
+            <span class="absolute inset-0 flex items-center justify-center"><span class="w-12 h-9 rounded-xl bg-[#FF0000]/90 text-white flex items-center justify-center shadow-lg">▶</span></span>
+          </button>
+          <div class="p-4 flex-1">
+            <p class="text-[11px] text-navyMain/55">${escapeHtml(item.date)}</p>
+            <p class="font-bold text-navyMain leading-snug break-keep">${escapeHtml(item.title)}</p>
+            <p class="text-xs text-navyMain/65 mt-0.5">${escapeHtml(item.scripture)}</p>
+            ${isAdmin ? `<button type="button" onclick="deleteSermon(${idx})" class="mt-2 text-[11px] font-bold text-red-600 hover:underline">삭제</button>` : ''}
+          </div></div>`;
+      }).join('') : '<p class="col-span-full text-center text-navyMain/60 py-8">영상이 없습니다.</p>';
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.getElementById('videoModal').classList.contains('hidden')) closeSermonList();
+    });
 
     let loginRoleTab = 'admin';
 
@@ -2612,7 +2641,7 @@
     }
     function openSermonModal() {
       if (!isAdminUser()) { uiAlert('설교 등록은 관리자만 할 수 있습니다.'); return; }
-      sermonUploadCat = sermonCat || 'sun';
+      sermonUploadCat = 'sun';
       drawSermonCatBox();
       document.getElementById('sermonModal').classList.remove('hidden');
     }
@@ -2668,7 +2697,6 @@
         preacher: document.getElementById('newSermonPreacher').value.trim(),
         bandUrl: sermonUrlOnly(document.getElementById('newSermonUrl').value.trim()) + '#sg=' + sermonUploadCat
       };
-      sermonCat = sermonUploadCat;
       if (useServer()) {
         const btn = e.target.querySelector('button[type="submit"]');
         setBusy(btn, true, '올리는 중…');
@@ -2820,7 +2848,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-03-n';
+    const SITE_VERSION = '2026-12-03-o';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
