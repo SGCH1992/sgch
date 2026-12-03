@@ -1765,13 +1765,13 @@
         const items = sermonList.map((item, idx) => ({ item, idx })).filter(x => sermonCatOf(x.item) === c.key);
         const top = items[0];
         const head = `
-          <div class="flex items-center justify-between gap-1.5 px-3 sm:px-4 py-2.5 bg-navyMain text-white">
+          <button type="button" onclick="openSermonList('${c.key}')" title="${c.name} 영상 목록 보기" class="w-full text-left flex items-center justify-between gap-1.5 px-3 sm:px-4 py-2.5 bg-navyMain hover:bg-navyHover text-white transition">
             <div class="flex items-center gap-1.5 min-w-0">
               <svg class="w-5 h-5 shrink-0 text-[#E9C46A]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 015.5 4h4.2l2 2.2h6.8A2.5 2.5 0 0121 8.7v8.8A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5v-11z"/></svg>
               <h3 class="text-sm sm:text-base font-bold truncate">${c.name}</h3>
             </div>
-            <span class="shrink-0 text-[10px] sm:text-xs font-semibold bg-white/15 px-2 py-0.5 rounded-full">${items.length}개</span>
-          </div>`;
+            <span class="shrink-0 text-[10px] sm:text-xs font-semibold bg-white/15 px-2 py-0.5 rounded-full">${items.length}개 ›</span>
+          </button>`;
         if (!top) {
           return `<article class="bg-white rounded-2xl overflow-hidden border border-navyMain/10 shadow-sm flex flex-col">${head}
             <div class="flex-1 flex flex-col items-center justify-center text-center gap-1 bg-cardBeige/60 p-3 min-h-[8rem]">
@@ -1829,7 +1829,7 @@
             <p class="text-xs text-navyMain/65 mt-0.5">${escapeHtml(item.scripture)}</p>
             ${isAdmin ? `<button type="button" onclick="deleteSermon(${idx})" class="mt-2 text-[11px] font-bold text-red-600 hover:underline">삭제</button>` : ''}
           </div></div>`;
-      }).join('') : '<p class="col-span-full text-center text-navyMain/60 py-8">영상이 없습니다.</p>';
+      }).join('') : `<p class="col-span-full text-center text-navyMain/60 py-10">🎬 아직 올라온 ${c.name} 영상이 없습니다.</p>`;
     }
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && document.getElementById('videoModal').classList.contains('hidden')) closeSermonList();
@@ -2847,7 +2847,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-03-p';
+    const SITE_VERSION = '2026-12-03-q';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
