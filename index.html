@@ -229,7 +229,6 @@
               <div class="bg-white rounded-xl shadow-lg border border-navyMain/10 py-2 w-40 text-[14px]">
                 <a href="#about" onclick="event.preventDefault(); openGreeting();" class="block px-4 py-2 hover:bg-creamBg">담임목사 인사말</a>
                 <a href="#about" onclick="event.preventDefault(); openStaff();" class="block px-4 py-2 hover:bg-creamBg">섬기시는 분</a>
-                <a href="#about" onclick="event.preventDefault(); openHistory();" class="block px-4 py-2 hover:bg-creamBg">교회 연혁</a>
               </div>
             </div>
           </div>
@@ -279,7 +278,6 @@
         <div class="ml-3 pl-3 border-l-2 border-[#D9A43A]/60 space-y-1 text-navyMain/85">
           <a href="#about" onclick="event.preventDefault(); openGreeting();" class="block py-1.5">담임목사 인사말</a>
           <a href="#about" onclick="event.preventDefault(); openStaff();" class="block py-1.5">섬기시는 분</a>
-          <a href="#about" onclick="event.preventDefault(); openHistory();" class="block py-1.5">교회 연혁</a>
         </div>
       </div>
       <a href="#worship" class="mobile-link block py-1.5">예배안내</a>
@@ -666,6 +664,7 @@
         </div>
       </div>
 
+      <div id="sermonTabs" class="flex flex-wrap gap-2 mb-5" role="tablist"></div>
       <div id="sermonGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
     </div>
   </section>
@@ -970,7 +969,7 @@
 
   <!-- ==================== 관리자용 새 설교(유튜브 · 밴드 링크) 등록 모달 ==================== -->
   <div id="sermonModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-navyMain/10 relative">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-navyMain/10 relative max-h-[92vh] overflow-y-auto">
       <button onclick="closeSermonModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full hover:bg-cardBeige flex items-center justify-center text-navyMain/60">
         ✕
       </button>
@@ -994,6 +993,10 @@
       </div>
 
       <form onsubmit="handleAddSermon(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-navyMain mb-1.5">어느 예배 설교인가요?</label>
+          <div id="sermonCatBox" class="grid grid-cols-2 gap-2"></div>
+        </div>
         <div>
           <label class="block text-xs font-semibold text-navyMain mb-1">예배 날짜</label>
           <input id="newSermonDate" type="text" required placeholder="예: 2027. 01. 10 (주일)" class="w-full px-3.5 py-2.5 rounded-xl border border-navyMain/20 text-sm" />
@@ -1184,15 +1187,6 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- ==================== 교회 연혁 ==================== -->
-  <div id="historyModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target === this) closeHistory()">
-    <div class="bg-[#FAF7F2] rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-9 relative shadow-2xl border border-navyMain/10">
-      <button onclick="closeHistory()" class="absolute top-4 right-4 w-9 h-9 rounded-full hover:bg-cardBeige flex items-center justify-center text-navyMain/60" aria-label="닫기">✕</button>
-      <h2 class="sec-title mb-6"><span class="sec-text">서광교회 연혁</span></h2>
-      <ol id="historyList" class="relative ml-3 border-l-2 border-[#D9A43A]/60 space-y-5"></ol>
     </div>
   </div>
 
@@ -1716,6 +1710,52 @@
       else { hint.textContent = '유튜브나 서광교회 밴드 주소가 아닌 것 같습니다.'; hint.className = 'text-[11px] mt-1.5 text-amber-700 font-semibold'; }
     }
 
+    /* ---------- 설교 나누기: 주일대예배 · 오후예배 · 수요예배 · 월삭예배 ---------- */
+    // 예배 구분은 영상 주소 끝에 #sg=이름표 로 함께 저장됩니다 (서버는 고칠 필요 없음)
+    const SERMON_CATS = [
+      { key: 'sun', name: '주일대예배' },
+      { key: 'pm',  name: '오후예배' },
+      { key: 'wed', name: '수요예배' },
+      { key: 'new', name: '월삭예배' }
+    ];
+    let sermonCat = null;          // 처음에는 가장 최근 설교의 예배로
+    let sermonUploadCat = 'sun';
+    const sermonUrlOnly = url => String(url || '').split('#sg=')[0];
+    function sermonCatOf(item) {
+      const m = String(item.bandUrl || '').match(/#sg=(sun|pm|wed|new)\b/);
+      if (m) return m[1];
+      // 예전에 올린 설교는 날짜·제목으로 짐작
+      const t = `${item.date} ${item.title}`;
+      if (/월삭/.test(t)) return 'new';
+      if (/오후/.test(t)) return 'pm';
+      if (/수요|\(수\)/.test(t)) return 'wed';
+      const d = String(item.date || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+      if (d) {
+        const day = new Date(+d[1], +d[2] - 1, +d[3]).getDay();
+        if (day === 3) return 'wed';
+        if (day !== 0) return 'new';
+      }
+      return 'sun';
+    }
+    function setSermonCat(k) { sermonCat = k; renderSermons(); }
+    function drawSermonTabs() {
+      const box = document.getElementById('sermonTabs');
+      if (!box) return;
+      box.innerHTML = SERMON_CATS.map(c => {
+        const n = sermonList.filter(it => sermonCatOf(it) === c.key).length;
+        const on = c.key === sermonCat;
+        return `<button type="button" role="tab" aria-selected="${on}" onclick="setSermonCat('${c.key}')" class="px-4 py-2 rounded-full text-sm font-bold border transition ${on ? 'bg-navyMain text-white border-navyMain shadow-sm' : 'bg-white text-navyMain border-navyMain/15 hover:bg-cardBeige'}">${c.name} <span class="${on ? 'text-white/70' : 'text-navyMain/45'} font-medium">${n}</span></button>`;
+      }).join('');
+    }
+    function drawSermonCatBox() {
+      const box = document.getElementById('sermonCatBox');
+      if (!box) return;
+      box.innerHTML = SERMON_CATS.map(c => {
+        const on = c.key === sermonUploadCat;
+        return `<button type="button" onclick="sermonUploadCat='${c.key}'; drawSermonCatBox();" class="px-3 py-2.5 rounded-xl text-sm font-bold border-2 transition ${on ? 'bg-navyMain text-white border-navyMain' : 'bg-white text-navyMain border-navyMain/15 hover:bg-cardBeige'}">${on ? '✓ ' : ''}${c.name}</button>`;
+      }).join('');
+    }
+
     function renderSermons() {
       const isAdmin = auth.get('seogwang_role') === 'admin';
       const loggedIn = true;   // 설교 영상은 누구나 볼 수 있음
@@ -1724,11 +1764,15 @@
         grid.innerHTML = '<p class="col-span-full text-sm text-navyMain/50 p-6 text-center">설교 목록을 불러오는 중…</p>';
         return;
       }
-      if (!sermonList.length) {
-        grid.innerHTML = '<p class="col-span-full text-sm text-navyMain/60 bg-white rounded-2xl p-8 text-center">아직 등록된 설교가 없습니다.</p>';
+      if (!sermonCat) sermonCat = sermonList.length ? sermonCatOf(sermonList[0]) : 'sun';
+      drawSermonTabs();
+      const shown = sermonList.map((item, idx) => ({ item, idx })).filter(x => sermonCatOf(x.item) === sermonCat);
+      if (!shown.length) {
+        const nm = (SERMON_CATS.find(c => c.key === sermonCat) || {}).name || '';
+        grid.innerHTML = `<p class="col-span-full text-sm text-navyMain/60 bg-white rounded-2xl p-8 text-center">${sermonList.length ? `${nm} 설교가 아직 없습니다.` : '아직 등록된 설교가 없습니다.'}</p>`;
         return;
       }
-      grid.innerHTML = sermonList.map((item, idx) => {
+      grid.innerHTML = shown.map(({ item, idx }) => {
         const ytId = getYouTubeId(item.bandUrl);
         return `
         <article class="bg-white rounded-2xl overflow-hidden border border-navyMain/10 shadow-sm flex flex-col justify-between hover:shadow-md transition">
@@ -1754,7 +1798,7 @@
               <span>🔒 로그인 후 설교 영상 보기</span>
             </button>` : ytId ? `<button onclick="openVideo(${idx})" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-[#FF0000] hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
               <span>▶ 설교 영상 바로 보기</span>
-            </button>` : `<a href="${escapeHtml(item.bandUrl || BAND_HOME_URL)}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-bandGreen hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
+            </button>` : `<a href="${escapeHtml(sermonUrlOnly(item.bandUrl) || BAND_HOME_URL)}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 bg-cardBeige hover:bg-bandGreen hover:text-white text-navyMain font-bold text-xs sm:text-sm py-3 rounded-xl transition">
               <span>${/band\.us/.test(item.bandUrl || BAND_HOME_URL) ? '설교 보러 가기 ↗' : '설교 보러 가기 ↗'}</span>
             </a>`}
           </div>
@@ -2568,6 +2612,8 @@
     }
     function openSermonModal() {
       if (!isAdminUser()) { uiAlert('설교 등록은 관리자만 할 수 있습니다.'); return; }
+      sermonUploadCat = sermonCat || 'sun';
+      drawSermonCatBox();
       document.getElementById('sermonModal').classList.remove('hidden');
     }
     function closeSermonModal() {
@@ -2620,8 +2666,9 @@
         title: document.getElementById('newSermonTitle').value.trim(),
         scripture: document.getElementById('newSermonScripture').value.trim(),
         preacher: document.getElementById('newSermonPreacher').value.trim(),
-        bandUrl: document.getElementById('newSermonUrl').value.trim()
+        bandUrl: sermonUrlOnly(document.getElementById('newSermonUrl').value.trim()) + '#sg=' + sermonUploadCat
       };
+      sermonCat = sermonUploadCat;
       if (useServer()) {
         const btn = e.target.querySelector('button[type="submit"]');
         setBusy(btn, true, '올리는 중…');
@@ -2716,9 +2763,7 @@
     document.addEventListener('DOMContentLoaded', applyFocus);
     applyFocus();
     // 담임목사 인사말 전문 보기 창
-    /* ==================== 섬기시는 분 · 교회 연혁 ==================== */
-    // 연혁은 아래 목록에 [연도, 내용] 형태로 한 줄씩 넣으면 됩니다. (오래된 것부터)
-    const CHURCH_HISTORY = [];
+    /* ==================== 섬기시는 분 ==================== */
 
     function openStaff() {
       const img = document.getElementById('staffPastorImg');
@@ -2729,21 +2774,7 @@
     }
     function closeStaff() { document.getElementById('staffModal').classList.add('hidden'); }
 
-    function openHistory() {
-      const list = document.getElementById('historyList');
-      list.innerHTML = CHURCH_HISTORY.length
-        ? CHURCH_HISTORY.map(([year, text]) => `
-          <li class="relative pl-6">
-            <span class="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-[#D9A43A] border-2 border-[#FAF7F2]"></span>
-            <p class="text-sm font-bold text-[#2E6FB0]">${escapeHtml(year)}</p>
-            <p class="text-base sm:text-lg text-navyMain leading-relaxed break-keep">${escapeHtml(text)}</p>
-          </li>`).join('')
-        : '<li class="pl-6 text-base text-navyMain/60">교회 연혁을 준비하고 있습니다.</li>';
-      document.getElementById('mobileMenu').classList.add('hidden');
-      document.getElementById('historyModal').classList.remove('hidden');
-    }
-    function closeHistory() { document.getElementById('historyModal').classList.add('hidden'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeStaff(); closeHistory(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeStaff(); } });
 
     function openGreeting() {
       document.getElementById('greetingModal').classList.remove('hidden');
@@ -2789,7 +2820,7 @@
     /* ==================== 새 버전 자동 확인 ====================
        카카오톡 안의 브라우저처럼 예전 화면을 오래 기억하는 곳에서도
        홈페이지를 고치면 자동으로 새 화면으로 바뀌게 합니다. (수정할 때마다 번호를 올림) */
-    const SITE_VERSION = '2026-12-03-l';
+    const SITE_VERSION = '2026-12-03-n';
     (async function checkNewVersion() {
       if (!/^https?:/.test(location.protocol)) return;
       try {
